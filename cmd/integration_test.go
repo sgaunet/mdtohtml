@@ -233,6 +233,61 @@ func TestConvertFlagCombinations(t *testing.T) {
 	}
 }
 
+// TestTitleIsEscaped checks that a heading cannot add markup to the <head>. The
+// body is sanitized by safe-mode, but the title takes another path.
+func TestTitleIsEscaped(t *testing.T) {
+	const script = "<script>alert(1)</script>"
+
+	tests := []struct {
+		outputCase
+
+		markdown string
+	}{
+		{
+			name:     "script in a heading",
+			markdown: "# " + script + "\n",
+			flags:    []string{"--safe-mode"},
+			want:     []string{"<title>&lt;script&gt;alert(1)&lt;/script&gt;</title>"},
+			notWant:  []string{"<script"},
+		},
+		{
+			name:     "script in an underlined heading",
+			markdown: "a " + script + "\n===\n",
+			flags:    []string{"--safe-mode"},
+			want:     []string{"<title>a &lt;script&gt;alert(1)&lt;/script&gt;</title>"},
+			notWant:  []string{"<script"},
+		},
+		{
+			name:     "heading closing the title",
+			markdown: "# x</title>" + script + "\n",
+			flags:    []string{"--safe-mode", "--no-css"},
+			want:     []string{"<title>x&lt;/title&gt;&lt;script&gt;"},
+			notWant:  []string{"<script"},
+		},
+		{
+			name:     "heading closing the head keeps the CSS out of the title",
+			markdown: "# Using `</head>`\n",
+			want:     []string{"<title>Using `&lt;/head&gt;`</title>\n<style>\n"},
+		},
+	}
+
+	for _, command := range convertCommands {
+		for _, tt := range tests {
+			t.Run(command.name+"/"+tt.name, func(t *testing.T) {
+				dir := t.TempDir()
+				input := writeFile(t, filepath.Join(dir, "in.md"), tt.markdown)
+				output := filepath.Join(dir, "out.html")
+
+				args := slices.Concat(command.prefix, tt.flags, []string{input, output})
+				if err := runCommand(t, args...); err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				tt.check(t, output)
+			})
+		}
+	}
+}
+
 // TestFlagPositions checks that flags work wherever the user puts them.
 func TestFlagPositions(t *testing.T) {
 	dir := t.TempDir()
