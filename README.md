@@ -55,11 +55,12 @@ mdtohtml input.md output.html --smartypants=false --latexdashes=false
 | Flag | Default | Effect |
 |------|---------|--------|
 | `--smartypants` | `true` | `"x"` to “x”, `'x'` to ‘x’, `...` to … |
-| `--latexdashes` | `true` | `---` to em-dash (—), `--` to en-dash (–). When false: `--` to em-dash, `-` between words to en-dash |
-| `--fractions` | `true` | `1/2` to ½, `1/4` to ¼, `3/4` to ¾ |
+| `--latexdashes` | `true` | `---` to em-dash (—), `--` to en-dash (–). When false: `--` also to em-dash, and a hyphen between spaces (`a - b`) to en-dash. Requires `--smartypants` |
+| `--fractions` | `true` | `1/2` to ½, `1/4` to ¼, `3/4` to ¾. Works without `--smartypants` |
 | `--safe-mode` | `false` | Strip raw HTML to prevent XSS (not available on `validate`, which writes no output) |
 
-These options are powered by the [Goldmark](https://github.com/yuin/goldmark) typographer extension.
+Fractions are converted only when they stand alone: `1/2/2026`, `11/2`, `docs/1/2`, code and URLs
+are left as they are. To keep a single fraction as typed, escape its slash: `1\/2`.
 
 ### Batch Command
 
@@ -202,7 +203,8 @@ mdtohtml uses the [Goldmark](https://github.com/yuin/goldmark) parser with the f
 - **GitHub Flavored Markdown (GFM)** - Tables, strikethrough, autolinks, task lists
 - **Definition Lists** - Support for `<dl>`, `<dt>`, `<dd>` elements
 - **Footnotes** - Reference-style footnotes
-- **Typographer** - Smart quotes, dashes, fractions (when enabled)
+- **Typographer** - Smart quotes and dashes (when enabled)
+- **Fractions** - `1/2`, `1/4` and `3/4` as single characters (when enabled, built into mdtohtml)
 - **Auto heading IDs** - Automatic generation of heading anchors
 - **Unsafe HTML** - Raw HTML is preserved
 

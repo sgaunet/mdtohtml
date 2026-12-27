@@ -19,15 +19,11 @@ type GoldmarkConverter struct {
 
 // NewGoldmarkConverter creates a new converter with the given options.
 func NewGoldmarkConverter(opts Options) *GoldmarkConverter {
-	extensions := []goldmark.Extender{
+	extensions := append([]goldmark.Extender{
 		extension.GFM,
 		extension.DefinitionList,
 		extension.Footnote,
-	}
-
-	if opts.SmartPunctuation || opts.LaTeXDashes || opts.Fractions {
-		extensions = append(extensions, extension.Typographer)
-	}
+	}, typographyExtensions(opts)...)
 
 	var md goldmark.Markdown
 	if opts.SafeMode {
