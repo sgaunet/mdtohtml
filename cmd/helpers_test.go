@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -107,6 +108,86 @@ func TestValidateInputDir(t *testing.T) {
 				t.Errorf("validateInputDir() error = %v, want wrapping %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+// TestValidateInputStatErrors covers the paths that exist in part, or that
+// cannot be looked up, for both input validators.
+func TestValidateInputStatErrors(t *testing.T) {
+	validators := []struct {
+		name     string
+		validate func(string) error
+		wantMsg  string
+	}{
+		{"file", validateInputFile, "cannot access input file"},
+		{"dir", validateInputDir, "cannot access input directory"},
+	}
+
+	for _, v := range validators {
+		t.Run(v.name+"/permission denied", func(t *testing.T) {
+			skipIfRoot(t)
+			locked := filepath.Join(t.TempDir(), "locked")
+			if err := os.Mkdir(locked, 0); err != nil {
+				t.Fatal(err)
+			}
+			if err := v.validate(filepath.Join(locked, "entry")); !errors.Is(err, errPermissionDenied) {
+				t.Errorf("error = %v, want wrapping %v", err, errPermissionDenied)
+			}
+		})
+
+		t.Run(v.name+"/path below a regular file", func(t *testing.T) {
+			file := writeFile(t, filepath.Join(t.TempDir(), "file.md"), "# Test")
+			err := v.validate(filepath.Join(file, "entry"))
+			if err == nil || !strings.Contains(err.Error(), v.wantMsg) {
+				t.Errorf("error = %v, want it to contain %q", err, v.wantMsg)
+			}
+		})
+	}
+}
+
+func TestResolveFormat(t *testing.T) {
+	tests := []struct {
+		name     string
+		explicit string
+		output   string
+		want     string
+		wantErr  error
+	}{
+		{name: "explicit html", explicit: "html", output: "out.pdf", want: formatHTML},
+		{name: "explicit pdf", explicit: "pdf", output: "out.html", want: formatPDF},
+		{name: "explicit mixed case", explicit: "PdF", want: formatPDF},
+		{name: "inferred pdf", output: "out.pdf", want: formatPDF},
+		{name: "inferred pdf, uppercase extension", output: "OUT.PDF", want: formatPDF},
+		{name: "inferred html", output: "out.html", want: formatHTML},
+		{name: "other extension falls back to html", output: "out.txt", want: formatHTML},
+		{name: "no extension falls back to html", output: "out", want: formatHTML},
+		{name: "nothing set", want: formatHTML},
+		{name: "unknown format", explicit: "docx", output: "out.html", wantErr: errUnknownFormat},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := resolveFormat(tt.explicit, tt.output)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("resolveFormat() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFetchCSSURLTruncatedBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		// Announce more than is sent: the client fails while reading the body.
+		w.Header().Set("Content-Length", "100")
+		fmt.Fprint(w, "body {")
+	}))
+	defer srv.Close()
+
+	if css, err := fetchCSSURL(srv.URL); !errors.Is(err, errCSSFetchFailed) {
+		t.Errorf("fetchCSSURL() = %q, %v, want error wrapping %v", css, err, errCSSFetchFailed)
 	}
 }
 
