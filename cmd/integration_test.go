@@ -404,6 +404,60 @@ func TestBatchFlagCombinations(t *testing.T) {
 	}
 }
 
+// TestBatchDotfiles checks that dotfiles without an extension keep their name,
+// instead of all being written to the same output.
+func TestBatchDotfiles(t *testing.T) {
+	tests := []struct {
+		name  string
+		flags []string
+		files map[string]string // input file to expected output file
+	}{
+		{
+			name: "flat",
+			files: map[string]string{
+				".dockerignore": ".dockerignore.html",
+				".gitignore":    ".gitignore.html",
+				"a.md":          "a.html",
+			},
+		},
+		{
+			name:  "recursive",
+			flags: []string{"--recursive"},
+			files: map[string]string{
+				".dockerignore":  ".dockerignore.html",
+				".gitignore":     ".gitignore.html",
+				"a.md":           "a.html",
+				"sub/.gitignore": "sub/.gitignore.html",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input, out := t.TempDir(), t.TempDir()
+			var want []string
+			for source, output := range tt.files {
+				writeFile(t, filepath.Join(input, filepath.FromSlash(source)), "content of "+source+"\n")
+				want = append(want, output)
+			}
+			slices.Sort(want)
+
+			args := slices.Concat([]string{"batch", "--out-dir", out, "--pattern", "*"}, tt.flags, []string{input})
+			if err := runCommand(t, args...); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if got := listFiles(t, out); !slices.Equal(got, want) {
+				t.Fatalf("output files = %v, want %v", got, want)
+			}
+			for source, output := range tt.files {
+				tc := outputCase{want: []string{"<p>content of " + source + "</p>"}}
+				tc.check(t, filepath.Join(out, filepath.FromSlash(output)))
+			}
+		})
+	}
+}
+
 // TestFlagConflicts covers the CSS conflicts missing from the error tests of
 // each command.
 func TestFlagConflicts(t *testing.T) {
