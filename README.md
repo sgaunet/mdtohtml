@@ -92,6 +92,9 @@ the contents of `source.txt`. The target can be outside the input directory.
 A matching broken link stops the batch with a read error. A recursive walk
 does not descend into linked directories.
 
+**Dotfiles:** A dotfile without an extension keeps its whole name. For example,
+`.gitignore` produces `.gitignore.html`.
+
 ### Validate Command
 
 Check Markdown syntax without generating output:

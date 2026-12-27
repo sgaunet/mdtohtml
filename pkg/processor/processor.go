@@ -45,15 +45,21 @@ func GetOutputPath(inputFile, inputDir, outputDir string) string {
 }
 
 // GetOutputPathExt is like GetOutputPath but applies the supplied extension
-// (which must include the leading dot, e.g. ".pdf").
+// (which must include the leading dot, e.g. ".pdf"). A dotfile without an
+// extension keeps its whole name: ".gitignore" becomes ".gitignore.html".
 func GetOutputPathExt(inputFile, inputDir, outputDir, ext string) string {
 	relPath, err := filepath.Rel(inputDir, inputFile)
 	if err != nil {
 		relPath = filepath.Base(inputFile)
 	}
 
-	outputFile := relPath[:len(relPath)-len(filepath.Ext(relPath))] + ext
-	return filepath.Join(outputDir, outputFile)
+	inputExt := filepath.Ext(relPath)
+	if inputExt == filepath.Base(relPath) {
+		// filepath.Ext returns the whole name of a dotfile like ".gitignore".
+		inputExt = ""
+	}
+
+	return filepath.Join(outputDir, strings.TrimSuffix(relPath, inputExt)+ext)
 }
 
 // ValidateOutputPath checks that outputPath is within the outputDir.

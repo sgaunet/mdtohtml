@@ -330,6 +330,27 @@ func TestGetOutputPath_EdgeCases(t *testing.T) {
 			outputDir: "/output",
 			expected:  "/completely/different/path/file.html", // Relative path preserved
 		},
+		{
+			name:      "dotfile without extension",
+			inputFile: "/input/.gitignore",
+			inputDir:  "/input",
+			outputDir: "/output",
+			expected:  "/output/.gitignore.html",
+		},
+		{
+			name:      "nested dotfile without extension",
+			inputFile: "/input/subdir/.gitignore",
+			inputDir:  "/input",
+			outputDir: "/output",
+			expected:  "/output/subdir/.gitignore.html",
+		},
+		{
+			name:      "dotfile with extension",
+			inputFile: "/input/.hidden.md",
+			inputDir:  "/input",
+			outputDir: "/output",
+			expected:  "/output/.hidden.html",
+		},
 	}
 
 	for _, tt := range tests {
