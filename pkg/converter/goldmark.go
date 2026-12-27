@@ -66,6 +66,10 @@ func (c *GoldmarkConverter) Convert(input []byte) ([]byte, error) {
 
 // ConvertFile reads a markdown file and writes the HTML output.
 func (c *GoldmarkConverter) ConvertFile(inputPath, outputPath string) error {
+	if err := CheckOutputPath(inputPath, outputPath); err != nil {
+		return err
+	}
+
 	input, err := os.ReadFile(inputPath)
 	if err != nil {
 		if os.IsPermission(err) {

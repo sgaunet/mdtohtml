@@ -6,7 +6,8 @@ type Converter interface {
 	// Convert transforms markdown content to HTML
 	Convert(input []byte) ([]byte, error)
 
-	// ConvertFile reads a markdown file and writes the HTML output
+	// ConvertFile reads a markdown file and writes the HTML output.
+	// It returns an error wrapping ErrSameFile if both paths are the same file.
 	ConvertFile(inputPath, outputPath string) error
 }
 

@@ -70,6 +70,25 @@ func TestConvertFile_WritesPDF(t *testing.T) {
 	}
 }
 
+func TestConvertFile_SameFile(t *testing.T) {
+	const markdown = "# Precious\n"
+	path := filepath.Join(t.TempDir(), "self.md")
+	if err := os.WriteFile(path, []byte(markdown), 0o600); err != nil {
+		t.Fatalf("write input: %v", err)
+	}
+
+	if err := newConv(t).ConvertFile(path, path); !errors.Is(err, converter.ErrSameFile) {
+		t.Errorf("ConvertFile error = %v, want wrapping %v", err, converter.ErrSameFile)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read input: %v", err)
+	}
+	if string(got) != markdown {
+		t.Errorf("input was modified: starts with %.20q", got)
+	}
+}
+
 func TestConvertFile_PageBreakFixture(t *testing.T) {
 	// Reuse the existing markdown that exercises CSS page breaks.
 	src := filepath.Join("..", "..", "tst", "README-with-page-break.md")

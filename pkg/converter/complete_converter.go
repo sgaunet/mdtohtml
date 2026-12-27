@@ -83,6 +83,10 @@ func (c *CompleteConverter) Convert(input []byte) ([]byte, error) {
 
 // ConvertFile reads a markdown file and writes the complete HTML output.
 func (c *CompleteConverter) ConvertFile(inputPath, outputPath string) error {
+	if err := CheckOutputPath(inputPath, outputPath); err != nil {
+		return err
+	}
+
 	input, err := os.ReadFile(inputPath)
 	if err != nil {
 		if os.IsPermission(err) {

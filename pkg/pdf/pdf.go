@@ -103,6 +103,10 @@ func (c *Converter) Convert(input []byte) ([]byte, error) {
 // input file's directory is wired into folio's BaseFS so relative image
 // references (e.g. ./img/foo.png) resolve correctly.
 func (c *Converter) ConvertFile(inputPath, outputPath string) error {
+	if err := converter.CheckOutputPath(inputPath, outputPath); err != nil {
+		return fmt.Errorf("writing PDF: %w", err)
+	}
+
 	input, err := os.ReadFile(inputPath)
 	if err != nil {
 		if os.IsPermission(err) {

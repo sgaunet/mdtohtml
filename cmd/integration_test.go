@@ -5,10 +5,13 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sgaunet/mdtohtml/pkg/converter"
 )
 
 // These tests run the CLI with several flags at once. Single flags and
@@ -456,6 +459,57 @@ func TestBatchDotfiles(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSameInputAndOutput checks that a source is never replaced by its own
+// conversion, however the output is spelled.
+func TestSameInputAndOutput(t *testing.T) {
+	const markdown = "# Precious\n"
+
+	symlink := func(t *testing.T, target, link string) {
+		t.Helper()
+		if err := os.Symlink(target, link); err != nil {
+			t.Skipf("cannot create symbolic links: %v", err)
+		}
+	}
+	check := func(t *testing.T, input string, args ...string) {
+		t.Helper()
+		tc := errorCase{wantErr: converter.ErrSameFile, wantMsg: "input and output are the same file: "}
+		tc.check(t, runCommand(t, args...))
+		if got := readFile(t, input); got != markdown {
+			t.Errorf("input was modified: starts with %.20q", got)
+		}
+	}
+
+	for _, command := range convertCommands {
+		t.Run(command.name+"/same path", func(t *testing.T) {
+			input := writeFile(t, filepath.Join(t.TempDir(), "self.md"), markdown)
+			check(t, input, slices.Concat(command.prefix, []string{input, input})...)
+		})
+		t.Run(command.name+"/pdf", func(t *testing.T) {
+			input := writeFile(t, filepath.Join(t.TempDir(), "self.md"), markdown)
+			check(t, input, slices.Concat(command.prefix, []string{"--format", "pdf", input, input})...)
+		})
+		t.Run(command.name+"/output linked to the input", func(t *testing.T) {
+			dir := t.TempDir()
+			input := writeFile(t, filepath.Join(dir, "self.md"), markdown)
+			output := filepath.Join(dir, "self.html")
+			symlink(t, "self.md", output)
+			check(t, input, slices.Concat(command.prefix, []string{input, output})...)
+		})
+	}
+
+	t.Run("batch/pattern matching the output extension", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeFile(t, filepath.Join(dir, "page.html"), markdown)
+		check(t, input, "batch", "--out-dir", dir, "--pattern", "*.html", dir)
+	})
+	t.Run("batch/output linked to the input", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeFile(t, filepath.Join(dir, "self.md"), markdown)
+		symlink(t, "self.md", filepath.Join(dir, "self.html"))
+		check(t, input, "batch", "--out-dir", dir, dir)
+	})
 }
 
 // TestFlagConflicts covers the CSS conflicts missing from the error tests of
