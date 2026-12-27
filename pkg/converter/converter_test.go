@@ -367,7 +367,7 @@ func TestConverter_Options(t *testing.T) {
 			},
 			input: "One half: 1/2",
 			check: func(output string) bool {
-				return strings.Contains(output, "½") || strings.Contains(output, "1/2")
+				return strings.Contains(output, "&frac12;")
 			},
 		},
 		{

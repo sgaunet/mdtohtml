@@ -21,11 +21,15 @@ type Options struct {
 
 	// LaTeXDashes controls dash substitution style when SmartPunctuation is enabled.
 	// When true (default): --- produces em-dash (\u2014), -- produces en-dash (\u2013).
-	// When false: -- produces em-dash (\u2014), - between words produces en-dash (\u2013).
+	// When false: -- produces em-dash (\u2014), - between spaces produces en-dash (\u2013).
+	// It has no effect when SmartPunctuation is disabled.
 	LaTeXDashes bool
 
 	// Fractions converts common fraction sequences to Unicode characters:
 	//   - 1/2 becomes \u00bd, 1/4 becomes \u00bc, 3/4 becomes \u00be
+	//
+	// It does not depend on SmartPunctuation. Fractions that are part of something
+	// longer (1/2/2026, 11/2, docs/1/2), code and URLs are left as they are.
 	Fractions bool
 
 	// SafeMode disables raw HTML pass-through to prevent XSS

@@ -194,6 +194,21 @@ testcases:
           - result.systemout ShouldContainSubstring "---"
           - result.systemout ShouldContainSubstring "..."
 
+  - name: --smartypants=false alone preserves raw punctuation
+    steps:
+      - type: exec
+        script: '{{.bin}} --smartypants=false {{.fix}}/typography/smarty.md {{.out}}/smarty-off.html'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: 'cat {{.out}}/smarty-off.html'
+        assertions:
+          - result.systemout ShouldNotContainSubstring "&ldquo;"
+          - result.systemout ShouldNotContainSubstring "&mdash;"
+          - result.systemout ShouldNotContainSubstring "&hellip;"
+          - result.systemout ShouldContainSubstring "---"
+          - result.systemout ShouldContainSubstring "..."
+
   - name: nonexistent input returns exit 1 with stderr
     steps:
       - type: exec

@@ -1,0 +1,407 @@
+package cmd
+
+import (
+	"fmt"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// These tests run the CLI with several flags at once. Single flags and
+// invalid command lines are covered in commands_test.go.
+
+const (
+	baseCSS  = "body { color: red; }"
+	extraCSS = "p { margin: 0; }"
+	// defaultCSS only appears in the embedded GitHub stylesheet.
+	defaultCSS = ".octicon"
+
+	// flagsMarkdown has something to convert for every flag changing the body.
+	flagsMarkdown = "# Title\n\n" +
+		"He said \"hi\" -- then --- a - b ... 1/2\n\n" +
+		"<script>alert(1)</script>\n"
+	rawScript = "<script>alert(1)</script>"
+
+	// The paragraph of flagsMarkdown, with all the typography flags on and off.
+	smartText = "<p>He said &ldquo;hi&rdquo; &ndash; then &mdash; a - b &hellip; &frac12;</p>"
+	plainText = "<p>He said &quot;hi&quot; -- then --- a - b ... 1/2</p>"
+)
+
+// cssFlags holds the values for the CSS flags.
+type cssFlags struct {
+	file, extra, url string
+}
+
+func newCSSFlags(t *testing.T) cssFlags {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, baseCSS)
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	return cssFlags{
+		file:  writeFile(t, filepath.Join(dir, "base.css"), baseCSS),
+		extra: writeFile(t, filepath.Join(dir, "extra.css"), extraCSS),
+		url:   srv.URL + "/base.css",
+	}
+}
+
+// styleBlock returns the <style> element expected for the given stylesheets.
+func styleBlock(css ...string) string {
+	return "<style>\n" + strings.Join(css, "\n") + "\n</style>"
+}
+
+// outputCase describes the expected content of a converted file.
+type outputCase struct {
+	name    string
+	flags   []string
+	want    []string
+	notWant []string
+}
+
+func (tc outputCase) check(t *testing.T, path string) {
+	t.Helper()
+	got := readFile(t, path)
+	for _, s := range tc.want {
+		if !strings.Contains(got, s) {
+			t.Errorf("%s does not contain %q", filepath.Base(path), s)
+		}
+	}
+	for _, s := range tc.notWant {
+		if strings.Contains(got, s) {
+			t.Errorf("%s should not contain %q", filepath.Base(path), s)
+		}
+	}
+}
+
+// listFiles returns the slash-separated paths of the files below dir, sorted.
+func listFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	var files []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		files = append(files, filepath.ToSlash(rel))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(files)
+	return files
+}
+
+func TestConvertFlagCombinations(t *testing.T) {
+	css := newCSSFlags(t)
+
+	html := []outputCase{
+		{
+			name:    "css-file with additional-css",
+			flags:   []string{"--css-file", css.file, "--additional-css", css.extra},
+			want:    []string{styleBlock(baseCSS, extraCSS)},
+			notWant: []string{defaultCSS},
+		},
+		{
+			name:    "css-url",
+			flags:   []string{"--css-url", css.url},
+			want:    []string{styleBlock(baseCSS)},
+			notWant: []string{defaultCSS},
+		},
+		{
+			name:    "css-url with additional-css",
+			flags:   []string{"--css-url", css.url, "--additional-css", css.extra},
+			want:    []string{styleBlock(baseCSS, extraCSS)},
+			notWant: []string{defaultCSS},
+		},
+		{
+			name:    "no-css wins over additional-css",
+			flags:   []string{"--no-css", "--additional-css", css.extra},
+			want:    []string{smartText},
+			notWant: []string{"<style>", extraCSS},
+		},
+		{
+			name:    "safe-mode with css-file and additional-css",
+			flags:   []string{"--safe-mode", "--css-file", css.file, "--additional-css", css.extra},
+			want:    []string{styleBlock(baseCSS, extraCSS), "raw HTML omitted"},
+			notWant: []string{rawScript, defaultCSS},
+		},
+		{
+			name:    "safe-mode keeps typography",
+			flags:   []string{"--safe-mode"},
+			want:    []string{smartText},
+			notWant: []string{rawScript},
+		},
+		{
+			name:  "all typography on",
+			flags: []string{"--smartypants", "--latexdashes", "--fractions"},
+			want:  []string{smartText},
+		},
+		{
+			name:  "all typography off",
+			flags: []string{"--smartypants=false", "--latexdashes=false", "--fractions=false"},
+			want:  []string{plainText},
+		},
+		{
+			name:  "smartypants off keeps fractions",
+			flags: []string{"--smartypants=false"},
+			want:  []string{"<p>He said &quot;hi&quot; -- then --- a - b ... &frac12;</p>"},
+		},
+		{
+			name:  "latexdashes needs smartypants",
+			flags: []string{"--smartypants=false", "--latexdashes", "--fractions=false"},
+			want:  []string{plainText},
+		},
+		{
+			name:  "latexdashes off",
+			flags: []string{"--latexdashes=false"},
+			want:  []string{"<p>He said &ldquo;hi&rdquo; &mdash; then &mdash; a &ndash; b &hellip; &frac12;</p>"},
+		},
+		{
+			name:  "fractions off",
+			flags: []string{"--fractions=false"},
+			want:  []string{"<p>He said &ldquo;hi&rdquo; &ndash; then &mdash; a - b &hellip; 1/2</p>"},
+		},
+		{
+			name: "everything plain",
+			flags: []string{
+				"--no-css", "--safe-mode", "--smartypants=false", "--latexdashes=false", "--fractions=false",
+			},
+			want:    []string{plainText, "<title>Title</title>"},
+			notWant: []string{"<style>", rawScript},
+		},
+		{
+			name:  "PDF options do not affect html",
+			flags: []string{"--format", "html", "--page-size", "Letter", "--margin", "1in"},
+			want:  []string{"<!DOCTYPE html>", smartText, defaultCSS},
+		},
+	}
+
+	pdf := []outputCase{
+		{
+			name:  "default page size",
+			flags: []string{"--margin", "2cm"},
+			want:  []string{"%PDF-", "/MediaBox [0 0 595.28 841.89]"},
+		},
+		{
+			name:  "inferred format with page-size and margin",
+			flags: []string{"--page-size", "Letter", "--margin", "1in"},
+			want:  []string{"%PDF-", "/MediaBox [0 0 612.0 792.0]"},
+		},
+		{
+			name:  "explicit format with page-size and margin",
+			flags: []string{"--format", "pdf", "--page-size", "legal", "--margin", "0"},
+			want:  []string{"%PDF-", "/MediaBox [0 0 612.0 1008.0]"},
+		},
+		{
+			name: "CSS, safe-mode and typography",
+			flags: []string{
+				"--css-file", css.file, "--additional-css", css.extra, "--safe-mode",
+				"--latexdashes=false", "--page-size", "Letter",
+			},
+			want: []string{"%PDF-", "/MediaBox [0 0 612.0 792.0]"},
+		},
+		{
+			name:  "no-css",
+			flags: []string{"--no-css", "--page-size", "Letter"},
+			want:  []string{"%PDF-", "/MediaBox [0 0 612.0 792.0]"},
+		},
+	}
+
+	for _, command := range convertCommands {
+		for ext, tests := range map[string][]outputCase{"html": html, "pdf": pdf} {
+			for _, tt := range tests {
+				t.Run(command.name+"/"+ext+"/"+tt.name, func(t *testing.T) {
+					dir := t.TempDir()
+					input := writeFile(t, filepath.Join(dir, "in.md"), flagsMarkdown)
+					output := filepath.Join(dir, "out."+ext)
+
+					args := slices.Concat(command.prefix, tt.flags, []string{input, output})
+					if err := runCommand(t, args...); err != nil {
+						t.Fatalf("unexpected error: %v", err)
+					}
+					tt.check(t, output)
+				})
+			}
+		}
+	}
+}
+
+// TestFlagPositions checks that flags work wherever the user puts them.
+func TestFlagPositions(t *testing.T) {
+	dir := t.TempDir()
+	input := writeFile(t, filepath.Join(dir, "in.md"), flagsMarkdown)
+	output := filepath.Join(dir, "out.html")
+
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "root, before the arguments", args: []string{"--no-css", "--fractions=false", input, output}},
+		{name: "root, between the arguments", args: []string{"--no-css", input, "--fractions=false", output}},
+		{name: "root, after the arguments", args: []string{input, output, "--no-css", "--fractions=false"}},
+		{name: "convert, before the subcommand", args: []string{"--no-css", "--fractions=false", "convert", input, output}},
+		{name: "convert, around the subcommand", args: []string{"--no-css", "convert", "--fractions=false", input, output}},
+		{name: "convert, after the arguments", args: []string{"convert", input, output, "--no-css", "--fractions=false"}},
+		{name: "batch, after the arguments", args: []string{"batch", dir, "--out-dir", dir, "--no-css", "--fractions=false"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := runCommand(t, tt.args...); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			path := output
+			if tt.args[0] == "batch" {
+				path = filepath.Join(dir, "in.html")
+			}
+			outputCase{want: []string{" 1/2</p>"}, notWant: []string{"<style>"}}.check(t, path)
+		})
+	}
+}
+
+func TestBatchFlagCombinations(t *testing.T) {
+	css := newCSSFlags(t)
+
+	tests := []struct {
+		outputCase
+
+		files []string // the exact files expected in the output directory
+	}{
+		{
+			name:  "recursive with pattern",
+			flags: []string{"--recursive", "--pattern", "*.markdown"},
+			want:  []string{smartText, defaultCSS},
+			files: []string{"other.html", "sub/deep/leaf.html"},
+		},
+		{
+			name:  "short flags",
+			flags: []string{"-r", "-p", "*.markdown"},
+			want:  []string{smartText, defaultCSS},
+			files: []string{"other.html", "sub/deep/leaf.html"},
+		},
+		{
+			name:  "recursive pdf with page-size and margin",
+			flags: []string{"--recursive", "--format", "pdf", "--page-size", "Letter", "--margin", "1in"},
+			want:  []string{"%PDF-", "/MediaBox [0 0 612.0 792.0]"},
+			files: []string{"sub/inner.pdf", "top.pdf"},
+		},
+		{
+			name:    "recursive with css-file and additional-css",
+			flags:   []string{"--recursive", "--css-file", css.file, "--additional-css", css.extra},
+			want:    []string{styleBlock(baseCSS, extraCSS)},
+			notWant: []string{defaultCSS},
+			files:   []string{"sub/inner.html", "top.html"},
+		},
+		{
+			name:    "css-url with additional-css",
+			flags:   []string{"--css-url", css.url, "--additional-css", css.extra},
+			want:    []string{styleBlock(baseCSS, extraCSS)},
+			notWant: []string{defaultCSS},
+			files:   []string{"top.html"},
+		},
+		{
+			name:    "recursive with safe-mode and no-css",
+			flags:   []string{"--recursive", "--safe-mode", "--no-css"},
+			want:    []string{"raw HTML omitted", smartText},
+			notWant: []string{rawScript, "<style>"},
+			files:   []string{"sub/inner.html", "top.html"},
+		},
+		{
+			name:  "smartypants and fractions off",
+			flags: []string{"--smartypants=false", "--fractions=false"},
+			want:  []string{plainText},
+			files: []string{"top.html"},
+		},
+		{
+			name:  "recursive with latexdashes off",
+			flags: []string{"--recursive", "--latexdashes=false"},
+			want:  []string{"&mdash; then &mdash; a &ndash; b"},
+			files: []string{"sub/inner.html", "top.html"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input, out := t.TempDir(), filepath.Join(t.TempDir(), "new", "out")
+			for _, name := range []string{"top.md", "other.markdown", "sub/inner.md", "sub/deep/leaf.markdown"} {
+				writeFile(t, filepath.Join(input, filepath.FromSlash(name)), flagsMarkdown)
+			}
+
+			args := slices.Concat([]string{"batch", "-o", out}, tt.flags, []string{input})
+			if err := runCommand(t, args...); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if got := listFiles(t, out); !slices.Equal(got, tt.files) {
+				t.Fatalf("output files = %v, want %v", got, tt.files)
+			}
+			for _, name := range tt.files {
+				tt.check(t, filepath.Join(out, filepath.FromSlash(name)))
+			}
+		})
+	}
+}
+
+// TestFlagConflicts covers the CSS conflicts missing from the error tests of
+// each command.
+func TestFlagConflicts(t *testing.T) {
+	css := newCSSFlags(t)
+	dir := t.TempDir()
+	input := writeFile(t, filepath.Join(dir, "docs", "in.md"), flagsMarkdown)
+	out := filepath.Join(dir, "out")
+	batch := []string{"batch", "--out-dir", out, filepath.Dir(input)}
+
+	tests := []errorCase{
+		{
+			name:    "root/no-css with css-url",
+			args:    []string{input, out, "--no-css", "--css-url", css.url},
+			wantErr: errConflictingCSS,
+		},
+		{
+			name:    "convert/no-css with css-url",
+			args:    []string{"convert", input, out, "--no-css", "--css-url", css.url},
+			wantErr: errConflictingCSS,
+		},
+		{
+			name:    "batch/no-css with css-url",
+			args:    slices.Concat(batch, []string{"--no-css", "--css-url", css.url}),
+			wantErr: errConflictingCSS,
+		},
+		{
+			name:    "batch/css-file with css-url",
+			args:    slices.Concat(batch, []string{"--css-file", css.file, "--css-url", css.url}),
+			wantErr: errBothCSSSourcesProvided,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.check(t, runCommand(t, tt.args...))
+			assertNotExist(t, out)
+		})
+	}
+}
+
+func TestValidateFlagCombinations(t *testing.T) {
+	input := writeFile(t, filepath.Join(t.TempDir(), "in.md"), flagsMarkdown)
+
+	t.Run("typography flags", func(t *testing.T) {
+		err := runCommand(t, "validate", input, "--smartypants=false", "--latexdashes=false", "--fractions=false")
+		if err != nil {
+			t.Errorf("unexpected error: %v", err)
+		}
+	})
+
+	// validate writes no output, so it has no output flags.
+	t.Run("safe-mode is rejected", func(t *testing.T) {
+		tc := errorCase{wantMsg: "unknown flag: --safe-mode"}
+		tc.check(t, runCommand(t, "validate", "--safe-mode", input))
+	})
+}
