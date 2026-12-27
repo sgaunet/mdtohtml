@@ -25,6 +25,7 @@ func init() {
 		`LaTeX-style dashes: --- for em-dash, -- for en-dash (requires --smartypants)`)
 	convertCmd.Flags().BoolVar(&fractions, "fractions", true,
 		`Convert fractions: 1/2 to ½, 1/4 to ¼, 3/4 to ¾`)
+	convertCmd.Flags().BoolVar(&safeMode, "safe-mode", false, "Disable raw HTML pass-through to prevent XSS")
 	convertCmd.Flags().StringVar(&cssFile, "css-file", "", "Path to a CSS file to use instead of the default GitHub CSS")
 	convertCmd.Flags().StringVar(&cssURL, "css-url", "", "URL to fetch CSS from instead of the default GitHub CSS")
 	convertCmd.Flags().StringVar(&additionalCSSFile, "additional-css", "",
