@@ -50,6 +50,9 @@ mdtohtml convert input.md output.html
 mdtohtml input.md output.html --smartypants=false --latexdashes=false
 ```
 
+An existing output file is overwritten, but never the source: if the input and the output are
+the same file, the command fails and leaves it unchanged.
+
 **Typography options** (apply to all commands unless noted):
 
 | Flag | Default | Effect |
@@ -94,6 +97,9 @@ does not descend into linked directories.
 
 **Dotfiles:** A dotfile without an extension keeps its whole name. For example,
 `.gitignore` produces `.gitignore.html`.
+
+**Same input and output:** The batch stops with an error if a file would be written onto itself.
+For example, `--pattern "*.html"` with `--out-dir` set to the input directory.
 
 ### Validate Command
 

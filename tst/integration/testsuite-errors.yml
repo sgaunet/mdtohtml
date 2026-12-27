@@ -98,3 +98,19 @@ testcases:
         assertions:
           - result.code ShouldEqual 1
           - result.systemerr ShouldNotBeEmpty
+
+  - name: converting a file onto itself is rejected and keeps the source
+    steps:
+      - type: exec
+        script: 'cp {{.fix}}/simple/headings.md {{.out}}/self.md'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: '{{.bin}} {{.out}}/self.md {{.out}}/self.md'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "input and output are the same file"
+      - type: exec
+        script: 'cmp {{.fix}}/simple/headings.md {{.out}}/self.md'
+        assertions:
+          - result.code ShouldEqual 0
