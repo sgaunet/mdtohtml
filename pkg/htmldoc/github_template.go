@@ -3,6 +3,7 @@ package htmldoc
 import (
 	_ "embed"
 	"fmt"
+	"html"
 	"strings"
 )
 
@@ -37,6 +38,10 @@ func NewGitHubTemplateWithAdditionalCSS(additional string) *GitHubTemplate {
 }
 
 // Wrap wraps HTML content with a complete HTML document structure.
+//
+// The content is inserted as is, but the title is text: its markup is escaped.
+// Entities already in the title are decoded first, as they would otherwise be
+// escaped twice.
 func (t *GitHubTemplate) Wrap(content, title string) string {
 	return fmt.Sprintf(`<!DOCTYPE html>
 <html>
@@ -47,7 +52,7 @@ func (t *GitHubTemplate) Wrap(content, title string) string {
 <body>
 %s
 </body>
-</html>`, title, content)
+</html>`, html.EscapeString(html.UnescapeString(title)), content)
 }
 
 // InjectCSS injects CSS into an HTML document.

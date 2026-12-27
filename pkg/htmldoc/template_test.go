@@ -47,8 +47,23 @@ func TestGitHubTemplate_Wrap(t *testing.T) {
 			content: "<p>Content</p>",
 			title:   "Title with <special> & \"characters\"",
 			contains: []string{
-				"<title>Title with <special> & \"characters\"</title>",
+				"<title>Title with &lt;special&gt; &amp; &#34;characters&#34;</title>",
 			},
+			notContains: []string{"<special>"},
+		},
+		{
+			name:        "title closing its element",
+			content:     "<p>Content</p>",
+			title:       "x</title><script>alert(1)</script>",
+			contains:    []string{"<title>x&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>"},
+			notContains: []string{"<script>"},
+		},
+		{
+			// Browsers decode entities in a title: escaping them again would show "A &amp; B".
+			name:     "title with entities",
+			content:  "<p>Content</p>",
+			title:    "A &amp; B &lt;i&gt; &copy;",
+			contains: []string{"<title>A &amp; B &lt;i&gt; ©</title>"},
 		},
 		{
 			name:    "complex content",
