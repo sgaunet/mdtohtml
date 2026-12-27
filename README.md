@@ -50,14 +50,14 @@ mdtohtml convert input.md output.html
 mdtohtml input.md output.html --smartypants=false --latexdashes=false
 ```
 
-**Typography options** (apply to all commands):
+**Typography options** (apply to all commands unless noted):
 
 | Flag | Default | Effect |
 |------|---------|--------|
-| `--smartypants` | `true` | `"x"` to \u201cx\u201d, `'x'` to \u2018x\u2019, `...` to \u2026 |
-| `--latexdashes` | `true` | `---` to em-dash (\u2014), `--` to en-dash (\u2013). When false: `--` to em-dash, `-` between words to en-dash |
-| `--fractions` | `true` | `1/2` to \u00bd, `1/4` to \u00bc, `3/4` to \u00be |
-| `--safe-mode` | `false` | Strip raw HTML to prevent XSS |
+| `--smartypants` | `true` | `"x"` to “x”, `'x'` to ‘x’, `...` to … |
+| `--latexdashes` | `true` | `---` to em-dash (—), `--` to en-dash (–). When false: `--` to em-dash, `-` between words to en-dash |
+| `--fractions` | `true` | `1/2` to ½, `1/4` to ¼, `3/4` to ¾ |
+| `--safe-mode` | `false` | Strip raw HTML to prevent XSS (not available on `validate`, which writes no output) |
 
 These options are powered by the [Goldmark](https://github.com/yuin/goldmark) typographer extension.
 
