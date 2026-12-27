@@ -139,6 +139,19 @@ testcases:
           - result.systemout ShouldNotContainSubstring "<iframe"
           - result.systemout ShouldContainSubstring "raw HTML omitted"
 
+  - name: convert --safe-mode strips raw script and iframe tags
+    steps:
+      - type: exec
+        script: '{{.bin}} convert --safe-mode {{.fix}}/unsafe-html/script.md {{.out}}/convert-safe.html'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: 'cat {{.out}}/convert-safe.html'
+        assertions:
+          - result.systemout ShouldNotContainSubstring "<script>alert"
+          - result.systemout ShouldNotContainSubstring "<iframe"
+          - result.systemout ShouldContainSubstring "raw HTML omitted"
+
   - name: without --safe-mode raw HTML passes through
     steps:
       - type: exec
