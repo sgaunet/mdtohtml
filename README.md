@@ -85,6 +85,12 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 - `-r, --recursive` - Process directories recursively
 - Plus all [typography options](#convert-command-default) from convert command
 
+**Symbolic links:** The batch command matches a link by its own filename.
+For example, `alias.md` pointing to `source.txt` produces `alias.html` with
+the contents of `source.txt`. The target can be outside the input directory.
+A matching broken link stops the batch with a read error. A recursive walk
+does not descend into linked directories.
+
 ### Validate Command
 
 Check Markdown syntax without generating output:
