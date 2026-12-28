@@ -87,6 +87,15 @@ testcases:
         assertions:
           - result.code ShouldEqual 0
 
+  - name: root directory is accepted as out-dir
+    steps:
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --out-dir / --dry-run'
+        assertions:
+          - result.code ShouldEqual 0
+          - 'result.systemout ShouldContainSubstring "Dry run: 1 matched"'
+          - result.systemout ShouldContainSubstring " -> /top.html"
+
   - name: two inputs with the same output name are rejected before converting
     steps:
       - type: exec

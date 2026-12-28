@@ -617,6 +617,36 @@ func TestValidateOutputPath(t *testing.T) {
 			outputDir:  "/output",
 			wantErr:    true,
 		},
+		{
+			name:       "file name starting with dots",
+			outputPath: "/output/..test.html",
+			outputDir:  "/output",
+			wantErr:    false,
+		},
+		{
+			name:       "output directory itself",
+			outputPath: "/output",
+			outputDir:  "/output",
+			wantErr:    true,
+		},
+		{
+			name:       "file in the root directory",
+			outputPath: "/test.html",
+			outputDir:  "/",
+			wantErr:    false,
+		},
+		{
+			name:       "nested file in the root directory",
+			outputPath: "/subdir/test.html",
+			outputDir:  "/",
+			wantErr:    false,
+		},
+		{
+			name:       "root directory itself",
+			outputPath: "/",
+			outputDir:  "/",
+			wantErr:    true,
+		},
 	}
 
 	for _, tt := range tests {

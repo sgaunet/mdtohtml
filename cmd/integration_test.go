@@ -532,6 +532,33 @@ func TestBatchDryRun(t *testing.T) {
 		assertNotExist(t, out)
 	})
 
+	t.Run("root as output directory", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeFile(t, filepath.Join(dir, "guide.md"), "# Guide\n")
+		preview := captureBatchOutput(t)
+		if err := runCommand(t, "batch", "--dry-run", "--out-dir", "/", dir); err != nil {
+			t.Fatal(err)
+		}
+		want := "Dry run: 1 matched\n" + input + " -> " + filepath.FromSlash("/guide.html") + "\n"
+		if got := preview.String(); got != want {
+			t.Errorf("preview = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("root as working directory", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeFile(t, filepath.Join(dir, "guide.md"), "# Guide\n")
+		t.Chdir("/")
+		preview := captureBatchOutput(t)
+		if err := runCommand(t, "batch", "--dry-run", dir); err != nil {
+			t.Fatal(err)
+		}
+		want := "Dry run: 1 matched\n" + input + " -> guide.html\n"
+		if got := preview.String(); got != want {
+			t.Errorf("preview = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("same input and output", func(t *testing.T) {
 		dir := t.TempDir()
 		input := writeFile(t, filepath.Join(dir, "page.html"), "# Page\n")
