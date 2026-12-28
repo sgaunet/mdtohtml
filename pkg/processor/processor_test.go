@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -743,6 +744,34 @@ func TestProcessDirectory_Preview(t *testing.T) {
 			}
 			if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("output directory was created (stat error: %v)", err)
+			}
+		})
+	}
+}
+
+// TestProcessDirectory_SkipsDirectories checks that a directory whose name
+// matches the pattern is not converted, and does not stop the batch.
+func TestProcessDirectory_SkipsDirectories(t *testing.T) {
+	tests := []struct {
+		name      string
+		recursive bool
+		want      []string
+	}{
+		{name: "flat", want: []string{"a.html", "z.html"}},
+		{name: "recursive", recursive: true, want: []string{"a.html", "release.md/notes.html", "z.html"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input, output := t.TempDir(), t.TempDir()
+			writeInputs(t, input, "a.md", "release.md/notes.md", "z.md")
+
+			opts := processor.ProcessOptions{OutputDir: output, Pattern: "*.md", Recursive: tt.recursive}
+			if err := newProcessor().ProcessDirectory(input, opts); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got := listOutputs(t, output); !slices.Equal(got, tt.want) {
+				t.Errorf("outputs = %v, want %v", got, tt.want)
 			}
 		})
 	}

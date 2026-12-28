@@ -101,8 +101,11 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 **Symbolic links:** The batch command matches a link by its own filename.
 For example, `alias.md` pointing to `source.txt` produces `alias.html` with
 the contents of `source.txt`. The target can be outside the input directory.
-A matching broken link stops the batch with a read error. A recursive walk
-does not descend into linked directories.
+A matching broken link stops the batch with a read error. A link to a directory
+is skipped, and a recursive walk does not descend into it.
+
+**Directories:** A directory is never converted, even if its name matches the pattern, such as
+`release.md/`. With `--recursive`, the matching files inside it are still converted.
 
 **Dotfiles:** A dotfile without an extension keeps its whole name. For example,
 `.gitignore` produces `.gitignore.html`.

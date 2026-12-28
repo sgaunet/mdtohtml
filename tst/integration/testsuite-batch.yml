@@ -108,6 +108,23 @@ testcases:
         assertions:
           - result.code ShouldEqual 0
 
+  - name: directories matching the pattern are skipped
+    steps:
+      - type: exec
+        script: 'mkdir -p {{.out}}/dirs-in/release.md && cp {{.fix}}/simple/headings.md {{.out}}/dirs-in/a.md && cp {{.fix}}/simple/lists.md {{.out}}/dirs-in/z.md && ln -s ../dirs-in/release.md {{.out}}/dirs-in/linked.md'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: '{{.bin}} batch {{.out}}/dirs-in --out-dir {{.out}}/dirs'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "Successfully converted 2 files"
+      - type: exec
+        script: '{{.bin}} batch {{.out}}/dirs-in --recursive --out-dir {{.out}}/dirs-rec'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "Successfully converted 2 files"
+
   - name: missing input directory returns exit 1
     steps:
       - type: exec

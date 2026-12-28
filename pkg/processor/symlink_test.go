@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -49,6 +50,23 @@ func TestProcessDirectorySymlinks(t *testing.T) {
 			}
 			if err := proc.ProcessDirectory(input, opts); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("dangling link: expected a missing file error, got %v", err)
+			}
+		})
+	}
+
+	for _, mode := range []string{"flat", "recursive"} {
+		t.Run(mode+" skips linked directory matching the pattern", func(t *testing.T) {
+			input, output, other := t.TempDir(), t.TempDir(), t.TempDir()
+			writeInputs(t, input, "a.md", "z.md")
+			writeInputs(t, other, "outside.md")
+			symlink(t, other, filepath.Join(input, "linked.md"))
+
+			opts := processor.ProcessOptions{OutputDir: output, Pattern: "*.md", Recursive: mode == "recursive"}
+			if err := newProcessor().ProcessDirectory(input, opts); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := listOutputs(t, output), []string{"a.html", "z.html"}; !slices.Equal(got, want) {
+				t.Errorf("outputs = %v, want %v", got, want)
 			}
 		})
 	}
