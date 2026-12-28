@@ -408,34 +408,49 @@ func TestBatchFlagCombinations(t *testing.T) {
 	}
 }
 
+// captureBatchOutput collects what the batch command writes to its output,
+// which runCommand discards by default.
+func captureBatchOutput(t *testing.T) *strings.Builder {
+	t.Helper()
+	var out strings.Builder
+	batchCmd.SetOut(&out)
+	t.Cleanup(func() { batchCmd.SetOut(nil) })
+	return &out
+}
+
+// TestBatchDryRun checks that a dry run prints the planned conversions, and
+// neither writes files nor loads the CSS.
 func TestBatchDryRun(t *testing.T) {
 	t.Run("recursive PDF preview", func(t *testing.T) {
 		dir := t.TempDir()
 		input := writeFile(t, filepath.Join(dir, "sub", "guide.markdown"), "# Guide\n")
 		writeFile(t, filepath.Join(dir, "skip.md"), "# Skip\n")
 		out := filepath.Join(dir, "out")
-		var preview strings.Builder
-		batchCmd.SetOut(&preview)
-		t.Cleanup(func() { batchCmd.SetOut(nil) })
+		preview := captureBatchOutput(t)
 
 		err := runCommand(t, "batch", "--dry-run", "--recursive", "--pattern", "*.markdown",
 			"--format", "pdf", "--css-url", "unused://style.css", "--out-dir", out, dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := input + " -> " + filepath.Join(out, "sub", "guide.pdf")
-		if got := preview.String(); !strings.Contains(got, want) || strings.Contains(got, "skip.md") {
-			t.Errorf("preview = %q, want only %q", got, want)
+		want := "Dry run: 1 matched\n" + input + " -> " + filepath.Join(out, "sub", "guide.pdf") + "\n"
+		if got := preview.String(); got != want {
+			t.Errorf("preview = %q, want %q", got, want)
 		}
 		assertNotExist(t, out)
 	})
 
 	t.Run("preserves existing HTML", func(t *testing.T) {
 		dir := t.TempDir()
-		writeFile(t, filepath.Join(dir, "guide.md"), "# New\n")
+		input := writeFile(t, filepath.Join(dir, "guide.md"), "# New\n")
 		output := writeFile(t, filepath.Join(dir, "guide.html"), "old")
+		preview := captureBatchOutput(t)
 		if err := runCommand(t, "batch", "--dry-run", "--out-dir", dir, dir); err != nil {
 			t.Fatal(err)
+		}
+		want := "Dry run: 1 matched\n" + input + " -> " + output + "\n"
+		if got := preview.String(); got != want {
+			t.Errorf("preview = %q, want %q", got, want)
 		}
 		if got := readFile(t, output); got != "old" {
 			t.Errorf("existing output changed: %q", got)
@@ -445,8 +460,12 @@ func TestBatchDryRun(t *testing.T) {
 	t.Run("no matches", func(t *testing.T) {
 		dir := t.TempDir()
 		out := filepath.Join(dir, "out")
+		preview := captureBatchOutput(t)
 		if err := runCommand(t, "batch", "--dry-run", "--out-dir", out, dir); err != nil {
 			t.Fatal(err)
+		}
+		if got, want := preview.String(), "Dry run: 0 matched\n"; got != want {
+			t.Errorf("preview = %q, want %q", got, want)
 		}
 		assertNotExist(t, out)
 	})
@@ -595,6 +614,13 @@ func TestBatchCollision(t *testing.T) {
 			flags:   []string{"--pattern", "*", "--recursive"},
 			wantMsg: "would overwrite the input",
 		},
+	}
+
+	// A dry run has to report the same errors.
+	for _, tt := range tests {
+		tt.name += " (dry run)"
+		tt.flags = slices.Concat(tt.flags, []string{"--dry-run"})
+		tests = append(tests, tt)
 	}
 
 	for _, tt := range tests {

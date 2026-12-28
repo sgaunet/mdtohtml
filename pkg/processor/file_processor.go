@@ -21,7 +21,8 @@ func NewFileProcessor(conv converter.Converter) *FileProcessor {
 	}
 }
 
-// ProcessDirectory processes all matching files in a directory.
+// ProcessDirectory processes all matching files in a directory. If
+// options.Preview is set, it only lists the planned conversions there.
 func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) error {
 	// Validate input directory
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
@@ -33,10 +34,8 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return fmt.Errorf("%w '%s': %w", ErrInvalidPattern, options.Pattern, err)
 	}
 
-	if options.Preview == nil {
-		if err := createOutputDir(options.OutputDir); err != nil {
-			return err
-		}
+	if err := prepareOutputDir(options); err != nil {
+		return err
 	}
 
 	// Find files to process
@@ -72,17 +71,25 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 	return nil
 }
 
-func createOutputDir(dir string) error {
+// prepareOutputDir creates the output directory, except for a preview.
+func prepareOutputDir(options ProcessOptions) error {
+	if options.Preview != nil {
+		return nil
+	}
+
 	const defaultDirMode = 0755
-	if err := os.MkdirAll(dir, defaultDirMode); err != nil {
+	if err := os.MkdirAll(options.OutputDir, defaultDirMode); err != nil {
 		if os.IsPermission(err) {
-			return fmt.Errorf("permission denied creating output directory '%s': %w", dir, err)
+			return fmt.Errorf("permission denied creating output directory '%s': %w", options.OutputDir, err)
 		}
-		return fmt.Errorf("error creating output directory '%s': %w", dir, err)
+		return fmt.Errorf("error creating output directory '%s': %w", options.OutputDir, err)
 	}
 	return nil
 }
 
+// previewFiles writes the planned conversions to w. It also reports a file that
+// would be written onto itself: planConversions leaves that to the converter,
+// which a preview does not call.
 func previewFiles(w io.Writer, plan []FileInfo) error {
 	if _, err := fmt.Fprintf(w, "Dry run: %d matched\n", len(plan)); err != nil {
 		return fmt.Errorf("writing preview: %w", err)
