@@ -128,9 +128,19 @@ func isDirectory(path string) bool {
 	return err == nil && info.IsDir()
 }
 
+// walkRoot returns the path to walk to find the files of dir. If dir is a link,
+// [filepath.WalkDir] only enters it with a trailing separator. The paths it
+// finds still start with dir, not with the target of the link.
+func walkRoot(dir string) string {
+	if info, err := os.Lstat(dir); err == nil && !info.IsDir() {
+		return dir + string(filepath.Separator)
+	}
+	return dir
+}
+
 func (p *FileProcessor) findFilesRecursive(dir, pattern string) ([]string, error) {
 	var files []string
-	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, walkErr error) error {
+	err := filepath.WalkDir(walkRoot(dir), func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
