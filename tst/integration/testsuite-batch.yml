@@ -125,6 +125,22 @@ testcases:
           - result.code ShouldEqual 0
           - result.systemout ShouldContainSubstring "Successfully converted 2 files"
 
+  - name: recursive batch enters a linked input directory
+    steps:
+      - type: exec
+        script: 'mkdir -p {{.out}}/link-in && cp -R {{.fix}}/nested {{.out}}/link-in/docs && ln -s docs {{.out}}/link-in/link'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: '{{.bin}} batch {{.out}}/link-in/link --recursive --out-dir {{.out}}/link'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "Successfully converted 3 files"
+      - type: exec
+        script: 'test -f {{.out}}/link/top.html && test -f {{.out}}/link/sub/deeper/leaf.html'
+        assertions:
+          - result.code ShouldEqual 0
+
   - name: missing input directory returns exit 1
     steps:
       - type: exec

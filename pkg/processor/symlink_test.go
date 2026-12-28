@@ -71,6 +71,38 @@ func TestProcessDirectorySymlinks(t *testing.T) {
 		})
 	}
 
+	for _, name := range []string{"link", "link to a link"} {
+		t.Run("recursive walk enters an input directory that is a "+name, func(t *testing.T) {
+			dir, output, other := t.TempDir(), t.TempDir(), t.TempDir()
+			writeInputs(t, dir, "docs/a.md", "docs/sub/b.md")
+			writeInputs(t, other, "outside.md")
+			symlink(t, other, filepath.Join(dir, "docs", "linked"))
+			symlink(t, "docs", filepath.Join(dir, "link"))
+			symlink(t, "link", filepath.Join(dir, "link to a link"))
+
+			input := filepath.Join(dir, name)
+			var preview strings.Builder
+			opts := processor.ProcessOptions{OutputDir: output, Pattern: "*.md", Recursive: true, Preview: &preview}
+			if err := newProcessor().ProcessDirectory(input, opts); err != nil {
+				t.Fatal(err)
+			}
+			wantPreview := "Dry run: 2 matched\n" +
+				filepath.Join(input, "a.md") + " -> " + filepath.Join(output, "a.html") + "\n" +
+				filepath.Join(input, "sub", "b.md") + " -> " + filepath.Join(output, "sub", "b.html") + "\n"
+			if got := preview.String(); got != wantPreview {
+				t.Errorf("preview = %q, want %q", got, wantPreview)
+			}
+
+			opts.Preview = nil
+			if err := newProcessor().ProcessDirectory(input, opts); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := listOutputs(t, output), []string{"a.html", "sub/b.html"}; !slices.Equal(got, want) {
+				t.Errorf("outputs = %v, want %v", got, want)
+			}
+		})
+	}
+
 	t.Run("recursive walk skips linked directories", func(t *testing.T) {
 		input, output, other := t.TempDir(), t.TempDir(), t.TempDir()
 		if err := os.WriteFile(filepath.Join(other, "outside.md"), []byte("# Outside"), 0600); err != nil {

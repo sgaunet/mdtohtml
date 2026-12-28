@@ -102,7 +102,8 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 For example, `alias.md` pointing to `source.txt` produces `alias.html` with
 the contents of `source.txt`. The target can be outside the input directory.
 A matching broken link stops the batch with a read error. A link to a directory
-is skipped, and a recursive walk does not descend into it.
+is skipped, and a recursive walk does not descend into it. This does not apply to
+the input directory itself, which can be a link.
 
 **Directories:** A directory is never converted, even if its name matches the pattern, such as
 `release.md/`. With `--recursive`, the matching files inside it are still converted.
