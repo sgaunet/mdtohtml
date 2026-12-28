@@ -59,11 +59,11 @@ func TestGitHubTemplate_Wrap(t *testing.T) {
 			notContains: []string{"<script>"},
 		},
 		{
-			// Browsers decode entities in a title: escaping them again would show "A &amp; B".
+			// The title is plain text: a browser must show the entities as they are.
 			name:     "title with entities",
 			content:  "<p>Content</p>",
 			title:    "A &amp; B &lt;i&gt; &copy;",
-			contains: []string{"<title>A &amp; B &lt;i&gt; ©</title>"},
+			contains: []string{"<title>A &amp;amp; B &amp;lt;i&amp;gt; &amp;copy;</title>"},
 		},
 		{
 			name:    "complex content",

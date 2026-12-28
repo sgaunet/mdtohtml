@@ -39,9 +39,7 @@ func NewGitHubTemplateWithAdditionalCSS(additional string) *GitHubTemplate {
 
 // Wrap wraps HTML content with a complete HTML document structure.
 //
-// The content is inserted as is, but the title is text: its markup is escaped.
-// Entities already in the title are decoded first, as they would otherwise be
-// escaped twice.
+// The content is inserted as is, but the title is plain text: it is escaped.
 func (t *GitHubTemplate) Wrap(content, title string) string {
 	return fmt.Sprintf(`<!DOCTYPE html>
 <html>
@@ -52,7 +50,7 @@ func (t *GitHubTemplate) Wrap(content, title string) string {
 <body>
 %s
 </body>
-</html>`, html.EscapeString(html.UnescapeString(title)), content)
+</html>`, html.EscapeString(title), content)
 }
 
 // InjectCSS injects CSS into an HTML document.

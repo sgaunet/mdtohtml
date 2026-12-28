@@ -257,6 +257,18 @@ func TestTitleIsEscaped(t *testing.T) {
 			name:     "script in a heading",
 			markdown: "# " + script + "\n",
 			flags:    []string{"--safe-mode"},
+			want:     []string{"<title>alert(1)</title>"},
+			notWant:  []string{"<script"},
+		},
+		{
+			name:     "script in the code of a heading",
+			markdown: "# Using `" + script + "`\n",
+			want:     []string{"<title>Using &lt;script&gt;alert(1)&lt;/script&gt;</title>"},
+			notWant:  []string{"<script"},
+		},
+		{
+			name:     "script written with entities",
+			markdown: "# &lt;script&gt;alert(1)&lt;/script&gt;\n",
 			want:     []string{"<title>&lt;script&gt;alert(1)&lt;/script&gt;</title>"},
 			notWant:  []string{"<script"},
 		},
@@ -264,20 +276,20 @@ func TestTitleIsEscaped(t *testing.T) {
 			name:     "script in an underlined heading",
 			markdown: "a " + script + "\n===\n",
 			flags:    []string{"--safe-mode"},
-			want:     []string{"<title>a &lt;script&gt;alert(1)&lt;/script&gt;</title>"},
+			want:     []string{"<title>a alert(1)</title>"},
 			notWant:  []string{"<script"},
 		},
 		{
 			name:     "heading closing the title",
-			markdown: "# x</title>" + script + "\n",
+			markdown: "# x`</title>" + script + "`\n",
 			flags:    []string{"--safe-mode", "--no-css"},
-			want:     []string{"<title>x&lt;/title&gt;&lt;script&gt;"},
+			want:     []string{"<title>x&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>"},
 			notWant:  []string{"<script"},
 		},
 		{
 			name:     "heading closing the head keeps the CSS out of the title",
 			markdown: "# Using `</head>`\n",
-			want:     []string{"<title>Using `&lt;/head&gt;`</title>\n<style>\n"},
+			want:     []string{"<title>Using &lt;/head&gt;</title>\n<style>\n"},
 		},
 	}
 
@@ -286,6 +298,50 @@ func TestTitleIsEscaped(t *testing.T) {
 			t.Run(command.name+"/"+tt.name, func(t *testing.T) {
 				dir := t.TempDir()
 				input := writeFile(t, filepath.Join(dir, "in.md"), tt.markdown)
+				output := filepath.Join(dir, "out.html")
+
+				args := slices.Concat(command.prefix, tt.flags, []string{input, output})
+				if err := runCommand(t, args...); err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				tt.check(t, output)
+			})
+		}
+	}
+}
+
+// TestTitleMatchesHeading checks that the title is the text of the rendered
+// heading, with the typography the flags ask for.
+func TestTitleMatchesHeading(t *testing.T) {
+	const markdown = "![Badge](badge.svg)\n\n# Don't **panic** -- a - b, `1/2` or 1/2 #\n"
+
+	tests := []outputCase{
+		{
+			name: "default typography",
+			want: []string{"<title>Don’t panic – a - b, 1/2 or ½</title>"},
+		},
+		{
+			name:  "latexdashes off",
+			flags: []string{"--latexdashes=false"},
+			want:  []string{"<title>Don’t panic — a – b, 1/2 or ½</title>"},
+		},
+		{
+			name:  "fractions off",
+			flags: []string{"--fractions=false"},
+			want:  []string{"<title>Don’t panic – a - b, 1/2 or 1/2</title>"},
+		},
+		{
+			name:  "no typography",
+			flags: []string{"--smartypants=false", "--fractions=false"},
+			want:  []string{"<title>Don&#39;t panic -- a - b, 1/2 or 1/2</title>"},
+		},
+	}
+
+	for _, command := range convertCommands {
+		for _, tt := range tests {
+			t.Run(command.name+"/"+tt.name, func(t *testing.T) {
+				dir := t.TempDir()
+				input := writeFile(t, filepath.Join(dir, "in.md"), markdown)
 				output := filepath.Join(dir, "out.html")
 
 				args := slices.Concat(command.prefix, tt.flags, []string{input, output})

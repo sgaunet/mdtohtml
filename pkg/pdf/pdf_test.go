@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/carlos7ags/folio/reader"
+
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 	"github.com/sgaunet/mdtohtml/pkg/pdf"
 )
@@ -47,6 +49,21 @@ func TestConvert_TitleEmbeddedInMetadata(t *testing.T) {
 	// We don't decode the PDF here — a substring check is enough for a smoke test.
 	if !bytes.Contains(out, []byte(title)) {
 		t.Fatalf("expected title %q to appear in PDF stream", title)
+	}
+}
+
+func TestConvert_TitleWithTypography(t *testing.T) {
+	out, err := newConv(t).Convert([]byte("# Don't **panic** -- it's \"1/2\" #\n"))
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	doc, err := reader.Parse(out)
+	if err != nil {
+		t.Fatalf("reading the PDF: %v", err)
+	}
+	const want = "Don’t panic – it’s “½”"
+	if title, _, _, _, _ := doc.Info(); title != want {
+		t.Errorf("PDF title = %q, want %q", title, want)
 	}
 }
 

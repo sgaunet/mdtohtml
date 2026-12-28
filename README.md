@@ -65,6 +65,10 @@ the same file, the command fails and leaves it unchanged.
 Fractions are converted only when they stand alone: `1/2/2026`, `11/2`, `docs/1/2`, code and URLs
 are left as they are. To keep a single fraction as typed, escape its slash: `1\/2`.
 
+**Document title**: the `<title>`, or the title of the PDF, is the text of the first level-1 heading
+(`# Title`, or a line underlined with `=`), without its formatting. Headings inside a quote or a list
+do not count. Without such a heading, the title is empty.
+
 ### PDF Output
 
 The output is a PDF if its name ends with `.pdf`, or with `--format pdf`:
@@ -202,8 +206,8 @@ import (
 	"log"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
-	"github.com/sgaunet/mdtohtml/pkg/parser"
-	"github.com/sgaunet/mdtohtml/pkg/template"
+	"github.com/sgaunet/mdtohtml/pkg/heading"
+	"github.com/sgaunet/mdtohtml/pkg/htmldoc"
 )
 
 func main() {
@@ -217,8 +221,8 @@ func main() {
 
 	// Or inject custom components (title extractor, HTML template)
 	gc := converter.NewGoldmarkConverter(converter.DefaultOptions())
-	te := parser.NewMarkdownTitleExtractor()
-	ht := template.NewGitHubTemplate()
+	te := heading.NewMarkdownTitleExtractor()
+	ht := htmldoc.NewGitHubTemplate()
 
 	custom := converter.NewCompleteConverterWithComponents(gc, te, ht)
 	html, err = custom.Convert([]byte("# Custom\n\nWith custom components"))
@@ -229,7 +233,8 @@ func main() {
 }
 ```
 
-Implement the `parser.TitleExtractor` or `template.HTMLTemplate` interfaces to replace the defaults with your own logic.
+Implement the `heading.TitleExtractor` or `htmldoc.HTMLTemplate` interfaces to replace the defaults with your own logic.
+The title is plain text: the extractor returns it without markup, and the template escapes it.
 
 # Docker Image
 
