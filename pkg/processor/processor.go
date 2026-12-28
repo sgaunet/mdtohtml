@@ -79,7 +79,9 @@ func ValidateOutputPath(outputPath, outputDir string) error {
 		return fmt.Errorf("%w: cannot resolve output directory '%s': %w", ErrPathTraversal, outputDir, err)
 	}
 
-	if !strings.HasPrefix(absOutput, absDir+string(filepath.Separator)) {
+	// Not a prefix check: a root directory already ends with a separator.
+	rel, err := filepath.Rel(absDir, absOutput)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
 		return fmt.Errorf("%w: output path '%s' escapes output directory '%s'", ErrPathTraversal, outputPath, outputDir)
 	}
 
