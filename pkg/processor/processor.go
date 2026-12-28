@@ -22,7 +22,15 @@ type ProcessOptions struct {
 	// OutputDir is the directory where converted files will be written
 	OutputDir string
 
-	// Pattern is the file pattern to match (e.g., "*.md")
+	// Pattern is the file pattern to match, with the syntax of [filepath.Match].
+	// Without a separator ("*.md"), it matches the name of the files: those of
+	// the input directory, and with Recursive those of its subdirectories.
+	// With a separator ("sub/*.md"), it matches their path relative to the input
+	// directory. With Recursive, a "**" element matches any number of
+	// directories, including none.
+	//
+	// ErrInvalidPattern is returned if it is empty, malformed, absolute or
+	// outside the input directory, or if it has a "**" element without Recursive.
 	Pattern string
 
 	// Recursive determines if subdirectories should be processed

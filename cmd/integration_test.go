@@ -408,6 +408,24 @@ func TestBatchFlagCombinations(t *testing.T) {
 			files: []string{"other.html", "sub/deep/leaf.html"},
 		},
 		{
+			name:  "pattern with a directory",
+			flags: []string{"--pattern", "sub/*.md"},
+			want:  []string{smartText, defaultCSS},
+			files: []string{"sub/inner.html"},
+		},
+		{
+			name:  "recursive with a directory in the pattern",
+			flags: []string{"--recursive", "--pattern", "sub/*.md"},
+			want:  []string{smartText, defaultCSS},
+			files: []string{"sub/inner.html"},
+		},
+		{
+			name:  "recursive with a double star in the pattern",
+			flags: []string{"--recursive", "--pattern", "sub/**/*.m*"},
+			want:  []string{smartText, defaultCSS},
+			files: []string{"sub/deep/leaf.html", "sub/inner.html"},
+		},
+		{
 			name:  "recursive pdf with page-size and margin",
 			flags: []string{"--recursive", "--format", "pdf", "--page-size", "Letter", "--margin", "1in"},
 			want:  []string{"%PDF-", "/MediaBox [0 0 612.0 792.0]"},
