@@ -52,16 +52,20 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return nil
 	}
 
-	// Process each file
+	// Check every output path before writing anything
 	ext := options.OutputExt
 	if ext == "" {
 		ext = DefaultOutputExt
 	}
+	plan, err := planConversions(files, dir, options.OutputDir, ext)
+	if err != nil {
+		return fmt.Errorf("batch processing '%s': %w", dir, err)
+	}
+
+	// Process each file
 	fmt.Printf("Converting %d files...\n", len(files))
-	for _, file := range files {
-		if err := p.processFile(file, dir, options.OutputDir, ext); err != nil {
-			return fmt.Errorf("batch processing '%s': %w", dir, err)
-		}
+	if err := p.convertFiles(plan); err != nil {
+		return fmt.Errorf("batch processing '%s': %w", dir, err)
 	}
 
 	fmt.Printf("Successfully converted %d files to '%s'\n", len(files), options.OutputDir)
@@ -103,13 +107,24 @@ func (p *FileProcessor) findFilesRecursive(dir, pattern string) ([]string, error
 	return files, nil
 }
 
-func (p *FileProcessor) processFile(file, inputDir, outputDir, ext string) error {
-	outputPath := GetOutputPathExt(file, inputDir, outputDir, ext)
-
-	if err := ValidateOutputPath(outputPath, outputDir); err != nil {
-		return err
+// convertFiles converts the planned files in order. Two different output paths
+// can still lead to the same file, which is only known once it is written: this
+// stops before the second conversion replaces the result of the first.
+func (p *FileProcessor) convertFiles(plan []FileInfo) error {
+	var written fileSet
+	for _, f := range plan {
+		if other, found := written.find(f.OutputPath); found {
+			return sharedOutputError(other, f.InputPath, f.OutputPath)
+		}
+		if err := p.processFile(f.InputPath, f.OutputPath); err != nil {
+			return err
+		}
+		written.add(f.OutputPath, f.InputPath)
 	}
+	return nil
+}
 
+func (p *FileProcessor) processFile(file, outputPath string) error {
 	// Create subdirectories if needed
 	const defaultDirMode = 0755
 	if err := os.MkdirAll(filepath.Dir(outputPath), defaultDirMode); err != nil {
