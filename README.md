@@ -79,6 +79,9 @@ mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
 # Process directories recursively
 mdtohtml batch ./docs --recursive --out-dir ./output
 
+# Preview the PDF paths without writing anything
+mdtohtml batch ./docs --recursive --out-dir ./output --format pdf --dry-run
+
 # With typography options
 mdtohtml batch ./docs --out-dir ./html --smartypants=false
 ```
@@ -87,6 +90,12 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 - `-o, --out-dir` (default: ".") - Output directory for HTML files
 - `-p, --pattern` (default: "*.md") - File pattern to match
 - `-r, --recursive` - Process directories recursively
+- `--dry-run` - List the matching inputs and their output paths without creating directories,
+  converting files, or loading local or remote CSS. It stops with an
+  error in the "Same input and output" and "Name collisions" cases described below, except for
+  outputs that only turn out to be the same file during the conversion. It does not check that
+  the input files are readable, that the CSS files or URLs exist, or that the output directory
+  can be created and written to.
 - Plus all [typography options](#convert-command-default) from convert command
 
 **Symbolic links:** The batch command matches a link by its own filename.

@@ -679,6 +679,75 @@ func TestFileProcessor_ProcessDirectory_PathTraversal(t *testing.T) {
 	}
 }
 
+// TestProcessDirectory_Preview checks that a preview lists the conversions of a
+// real run without doing them. The converter fails if it is called.
+func TestProcessDirectory_Preview(t *testing.T) {
+	tests := []struct {
+		name      string
+		inputs    []string
+		ext       string
+		want      []string // input and output of each line
+		collision bool
+	}{
+		{
+			name:   "default extension",
+			inputs: []string{"a.md", "sub/b.md"},
+			want:   []string{"a.md", "a.html", "sub/b.md", "sub/b.html"},
+		},
+		{
+			name:   "pdf extension",
+			inputs: []string{"a.md"},
+			ext:    ".pdf",
+			want:   []string{"a.md", "a.pdf"},
+		},
+		{
+			name: "no matches",
+		},
+		{
+			name:      "collision",
+			inputs:    []string{"foo.markdown", "foo.md"},
+			collision: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input := t.TempDir()
+			output := filepath.Join(t.TempDir(), "out")
+			writeInputs(t, input, tt.inputs...)
+
+			var preview strings.Builder
+			err := processor.NewFileProcessor(&MockFailingConverter{}).ProcessDirectory(input, processor.ProcessOptions{
+				OutputDir: output,
+				Pattern:   "*.m*",
+				Recursive: true,
+				OutputExt: tt.ext,
+				Preview:   &preview,
+			})
+
+			var want string
+			if tt.collision {
+				assertCollision(t, err, filepath.Join(input, "foo.markdown"), filepath.Join(input, "foo.md"))
+			} else {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				want = fmt.Sprintf("Dry run: %d matched\n", len(tt.inputs))
+				for i := 0; i < len(tt.want); i += 2 {
+					want += filepath.Join(input, filepath.FromSlash(tt.want[i])) + " -> " +
+						filepath.Join(output, filepath.FromSlash(tt.want[i+1])) + "\n"
+				}
+			}
+			if got := preview.String(); got != want {
+				t.Errorf("preview = %q, want %q", got, want)
+			}
+			if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("output directory was created (stat error: %v)", err)
+			}
+		})
+	}
+}
+
 // Mock converter that always fails
 type MockFailingConverter struct{}
 

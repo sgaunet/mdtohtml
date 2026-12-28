@@ -3,6 +3,7 @@ package processor
 
 import (
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 )
@@ -30,6 +31,10 @@ type ProcessOptions struct {
 	// OutputExt is the extension applied to converted files (e.g., ".html", ".pdf").
 	// Empty defaults to DefaultOutputExt.
 	OutputExt string
+
+	// Preview, when non-nil, receives the planned conversions instead of
+	// creating directories or converting files.
+	Preview io.Writer
 }
 
 // FileInfo represents information about a file to be processed.

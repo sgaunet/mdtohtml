@@ -3,15 +3,16 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/spf13/cobra"
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 	"github.com/sgaunet/mdtohtml/pkg/processor"
+	"github.com/spf13/cobra"
 )
 
 var (
 	outputDir string
 	pattern   string
 	recursive bool
+	dryRun    bool
 )
 
 var batchCmd = &cobra.Command{
@@ -32,6 +33,7 @@ func init() {
 	batchCmd.Flags().StringVarP(&outputDir, "out-dir", "o", ".", "Output directory for HTML files")
 	batchCmd.Flags().StringVarP(&pattern, "pattern", "p", "*.md", "File pattern to match")
 	batchCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Process directories recursively")
+	batchCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Preview input and output paths without writing files")
 	batchCmd.Flags().BoolVar(&smartypants, "smartypants", true,
 		`Convert quotes to curly quotes, -- to en/em-dash, ... to ellipsis`)
 	batchCmd.Flags().BoolVar(&latexdashes, "latexdashes", true,
@@ -51,16 +53,22 @@ func init() {
 		`PDF page margin (units: pt, in, cm, mm; bare numbers = pt)`)
 }
 
-func batchConvert(_ *cobra.Command, args []string) error {
+func batchCSS() (string, string, error) {
+	if dryRun {
+		// Check flag conflicts without opening files or fetching remote CSS.
+		return "", "", validateCSSFlags(cssFile, cssURL, noCSS)
+	}
+	return resolveCSSOptions(cssFile, cssURL, additionalCSSFile, noCSS)
+}
+
+func batchConvert(cmd *cobra.Command, args []string) error {
 	inputDir := args[0]
 
 	if err := validateInputDir(inputDir); err != nil {
 		return err
 	}
 
-	source, additional, err := resolveCSSOptions(
-		cssFile, cssURL, additionalCSSFile, noCSS,
-	)
+	source, additional, err := batchCSS()
 	if err != nil {
 		return err
 	}
@@ -92,6 +100,9 @@ func batchConvert(_ *cobra.Command, args []string) error {
 		Pattern:   pattern,
 		Recursive: recursive,
 		OutputExt: extForFormat(format),
+	}
+	if dryRun {
+		processOptions.Preview = cmd.OutOrStdout()
 	}
 
 	if err := proc.ProcessDirectory(inputDir, processOptions); err != nil {

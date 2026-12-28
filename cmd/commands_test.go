@@ -27,7 +27,7 @@ func preserve[T any](t *testing.T, p *T) {
 func runCommand(t *testing.T, args ...string) error {
 	t.Helper()
 
-	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive} {
+	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive, &dryRun} {
 		preserve(t, p)
 	}
 	for _, p := range []*string{
@@ -294,6 +294,16 @@ func TestBatchCommandErrors(t *testing.T) {
 			args:    []string{"--pattern", "[", docs},
 			wantErr: processor.ErrInvalidPattern,
 			wantMsg: "batch processing failed",
+		},
+		{
+			name:    "dry run rejects conflicting CSS flags",
+			args:    []string{"--dry-run", "--no-css", "--css-file", css, docs},
+			wantErr: errConflictingCSS,
+		},
+		{
+			name:    "dry run rejects malformed pattern",
+			args:    []string{"--dry-run", "--pattern", "[", docs},
+			wantErr: processor.ErrInvalidPattern,
 		},
 	}
 
