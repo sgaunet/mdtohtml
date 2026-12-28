@@ -8,7 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
+
+// cssFetchTimeout limits the whole download of --css-url, body included.
+var cssFetchTimeout = 30 * time.Second
 
 var (
 	// errFileNotFound is returned when an input file does not exist.
@@ -101,15 +105,19 @@ func validateInputDir(path string) error {
 // readCSSFile reads a CSS file and returns its content.
 func readCSSFile(path string) (string, error) {
 	data, err := os.ReadFile(path)
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Errorf("%w: %s", errCSSFileNotFound, path)
+	}
+	if err != nil {
+		return "", fmt.Errorf("cannot read CSS file: %w", err)
 	}
 	return string(data), nil
 }
 
 // fetchCSSURL fetches CSS content from a URL.
 func fetchCSSURL(url string) (string, error) {
-	resp, err := http.Get(url) //nolint:gosec,noctx // user-provided URL is intentional
+	client := &http.Client{Timeout: cssFetchTimeout}
+	resp, err := client.Get(url) //nolint:gosec,noctx // user-provided URL is intentional
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", errCSSFetchFailed, err)
 	}

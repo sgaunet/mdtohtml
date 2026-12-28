@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestValidateInputFile(t *testing.T) {
@@ -189,6 +191,78 @@ func TestFetchCSSURLTruncatedBody(t *testing.T) {
 	if css, err := fetchCSSURL(srv.URL); !errors.Is(err, errCSSFetchFailed) {
 		t.Errorf("fetchCSSURL() = %q, %v, want error wrapping %v", css, err, errCSSFetchFailed)
 	}
+}
+
+// TestFetchCSSURLTimeout checks that a server that stops answering does not
+// hang the CLI, whether or not it has started to send the CSS.
+func TestFetchCSSURLTimeout(t *testing.T) {
+	preserve(t, &cssFetchTimeout)
+	cssFetchTimeout = 100 * time.Millisecond
+
+	for _, tt := range []struct {
+		name, sent string
+	}{
+		{name: "no answer"},
+		{name: "incomplete body", sent: "body {"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tt.sent != "" {
+					fmt.Fprint(w, tt.sent)
+					w.(http.Flusher).Flush()
+				}
+				// Without a timeout, the request succeeds after a while: the
+				// test fails instead of hanging.
+				select {
+				case <-r.Context().Done():
+				case <-time.After(2 * time.Second):
+				}
+			}))
+			defer srv.Close()
+
+			css, err := fetchCSSURL(srv.URL)
+			if !errors.Is(err, errCSSFetchFailed) || !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("fetchCSSURL() = %q, %v, want error wrapping %v and %v",
+					css, err, errCSSFetchFailed, context.DeadlineExceeded)
+			}
+		})
+	}
+}
+
+// TestReadCSSFileErrors checks that only a missing file is reported as such.
+func TestReadCSSFileErrors(t *testing.T) {
+	check := func(t *testing.T, path string, wantNotFound bool, wantMsg string) {
+		t.Helper()
+		css, err := readCSSFile(path)
+		if err == nil {
+			t.Fatalf("readCSSFile() = %q, want an error", css)
+		}
+		if got := errors.Is(err, errCSSFileNotFound); got != wantNotFound {
+			t.Errorf("error = %v, wraps %q: %t, want %t", err, errCSSFileNotFound, got, wantNotFound)
+		}
+		for _, s := range []string{wantMsg, path} {
+			if !strings.Contains(err.Error(), s) {
+				t.Errorf("error = %q, want it to contain %q", err, s)
+			}
+		}
+	}
+
+	t.Run("missing file", func(t *testing.T) {
+		check(t, filepath.Join(t.TempDir(), "missing.css"), true, "CSS file not found")
+	})
+
+	t.Run("directory", func(t *testing.T) {
+		check(t, t.TempDir(), false, "cannot read CSS file")
+	})
+
+	t.Run("unreadable file", func(t *testing.T) {
+		skipIfRoot(t)
+		path := writeFile(t, filepath.Join(t.TempDir(), "unreadable.css"), baseCSS)
+		if err := os.Chmod(path, 0); err != nil {
+			t.Fatal(err)
+		}
+		check(t, path, false, "permission denied")
+	})
 }
 
 func TestResolveCSSOptions(t *testing.T) {

@@ -91,7 +91,16 @@ testcases:
         script: '{{.bin}} --css-file=/tmp/mdth-does-not-exist.css {{.fix}}/simple/headings.md {{.out}}/x.html'
         assertions:
           - result.code ShouldEqual 1
-          - result.systemerr ShouldNotBeEmpty
+          - result.systemerr ShouldContainSubstring "CSS file not found"
+
+  - name: a directory as --css-file is not reported as missing
+    steps:
+      - type: exec
+        script: '{{.bin}} --css-file={{.fix}}/css {{.fix}}/simple/headings.md {{.out}}/x.html'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "cannot read CSS file"
+          - result.systemerr ShouldNotContainSubstring "not found"
 
   - name: unsupported scheme in --css-url is rejected
     steps:
