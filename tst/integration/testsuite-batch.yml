@@ -73,6 +73,22 @@ testcases:
           - result.code ShouldEqual 0
           - result.systemout ShouldEqual "3"
 
+  - name: two inputs with the same output name are rejected before converting
+    steps:
+      - type: exec
+        script: 'mkdir -p {{.out}}/collision-in && cp {{.fix}}/simple/headings.md {{.out}}/collision-in/foo.md && cp {{.fix}}/simple/lists.md {{.out}}/collision-in/foo.markdown'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: '{{.bin}} batch {{.out}}/collision-in --pattern "*.m*" --out-dir {{.out}}/collision'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "output collision"
+      - type: exec
+        script: 'test ! -e {{.out}}/collision/foo.html'
+        assertions:
+          - result.code ShouldEqual 0
+
   - name: missing input directory returns exit 1
     steps:
       - type: exec

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
+	"github.com/sgaunet/mdtohtml/pkg/processor"
 )
 
 // These tests run the CLI with several flags at once. Single flags and
@@ -510,6 +511,63 @@ func TestSameInputAndOutput(t *testing.T) {
 		symlink(t, "self.md", filepath.Join(dir, "self.html"))
 		check(t, input, "batch", "--out-dir", dir, dir)
 	})
+}
+
+// TestBatchCollision checks that a batch fails without converting anything when
+// a result would replace another one, or another source.
+func TestBatchCollision(t *testing.T) {
+	tests := []struct {
+		name    string
+		files   []string
+		out     string
+		flags   []string
+		wantMsg string
+	}{
+		{
+			name:    "two sources for one html file",
+			files:   []string{"foo.markdown", "foo.md"},
+			out:     "out",
+			flags:   []string{"--pattern", "*.m*"},
+			wantMsg: "would both be written to",
+		},
+		{
+			name:    "two sources for one pdf file",
+			files:   []string{"foo.markdown", "foo.md"},
+			out:     "out",
+			flags:   []string{"--pattern", "*.m*", "--format", "pdf"},
+			wantMsg: "would both be written to",
+		},
+		{
+			name:    "another source as output",
+			files:   []string{"docs/a.html", "a.md"},
+			out:     "docs",
+			flags:   []string{"--pattern", "*", "--recursive"},
+			wantMsg: "would overwrite the input",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, file := range tt.files {
+				writeFile(t, filepath.Join(dir, filepath.FromSlash(file)), file)
+			}
+
+			args := slices.Concat([]string{"batch", "--out-dir", filepath.Join(dir, tt.out)}, tt.flags, []string{dir})
+			tc := errorCase{wantErr: processor.ErrOutputCollision, wantMsg: tt.wantMsg}
+			tc.check(t, runCommand(t, args...))
+
+			want := slices.Sorted(slices.Values(tt.files))
+			if got := listFiles(t, dir); !slices.Equal(got, want) {
+				t.Errorf("files = %v, want %v", got, want)
+			}
+			for _, file := range tt.files {
+				if got := readFile(t, filepath.Join(dir, filepath.FromSlash(file))); got != file {
+					t.Errorf("%s was modified: starts with %.20q", file, got)
+				}
+			}
+		})
+	}
 }
 
 // TestFlagConflicts covers the CSS conflicts missing from the error tests of

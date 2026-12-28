@@ -101,6 +101,12 @@ does not descend into linked directories.
 **Same input and output:** The batch stops with an error if a file would be written onto itself.
 For example, `--pattern "*.html"` with `--out-dir` set to the input directory.
 
+**Name collisions:** The batch stops with an error if two files would be written to the same output,
+such as `foo.md` and `foo.markdown` with `--pattern "*.m*"`, or if an output would overwrite another
+file of the batch. This is checked before converting anything. Only outputs that turn out to be the
+same file on disk (`Foo.html` and `foo.html` on a case-insensitive file system, or linked files) are
+detected during the conversion: the files already converted are kept.
+
 ### Validate Command
 
 Check Markdown syntax without generating output:
