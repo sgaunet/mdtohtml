@@ -134,8 +134,8 @@ func (c *Converter) ConvertFile(inputPath, outputPath string) error {
 	return nil
 }
 
-// renderPDF runs folio's HTML→PDF stage, applying any @page configuration
-// found in the source HTML and forwarding the document title metadata. A
+// renderPDF runs folio's HTML→PDF stage. The @page rules found in the source
+// HTML take precedence over the page size and margins of the converter. A
 // non-empty basePath is wrapped in os.DirFS so folio resolves relative asset
 // references from the input file's directory; an empty basePath leaves BaseFS
 // nil, so relative references fail (the document must inline its assets).
@@ -151,26 +151,24 @@ func (c *Converter) renderPDF(htmlStr, basePath string) (*folio.Document, error)
 
 	doc := folio.NewDocument(c.pageSize)
 	doc.SetMargins(c.margins)
-	if pc := result.PageConfig; pc != nil && pc.HasMargins {
-		doc.SetMargins(layout.Margins{
-			Top:    pc.MarginTop,
-			Right:  pc.MarginRight,
-			Bottom: pc.MarginBottom,
-			Left:   pc.MarginLeft,
-		})
+	if result.PageConfig != nil {
+		setDefaultMargins(result.PageConfig, c.margins)
 	}
-	if result.MarginBoxes != nil {
-		doc.SetMarginBoxes(result.MarginBoxes)
-	}
-	if result.FirstMarginBoxes != nil {
-		doc.SetFirstMarginBoxes(result.FirstMarginBoxes)
-	}
-	for _, e := range result.Elements {
-		doc.Add(e)
-	}
-	if result.Metadata.Title != "" {
-		doc.Info.Title = result.Metadata.Title
+	if err := doc.AddConvertResult(result); err != nil {
+		return nil, fmt.Errorf("HTML to PDF: %w", err)
 	}
 	doc.SetAutoBookmarks(true)
 	return doc, nil
+}
+
+// setDefaultMargins gives the margins m to the sides that no @page rule sets,
+// which folio leaves at 0. The other sides are not lost: folio computes them
+// from the CSS when the result is added to a document.
+func setDefaultMargins(pc *folioHTML.PageConfig, m layout.Margins) {
+	pc.MarginTop, pc.MarginRight, pc.MarginBottom, pc.MarginLeft = m.Top, m.Right, m.Bottom, m.Left
+	for _, variant := range []*folioHTML.PageMargins{pc.First, pc.Left, pc.Right} {
+		if variant != nil {
+			variant.Top, variant.Right, variant.Bottom, variant.Left = m.Top, m.Right, m.Bottom, m.Left
+		}
+	}
 }

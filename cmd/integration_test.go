@@ -187,6 +187,7 @@ func TestConvertFlagCombinations(t *testing.T) {
 		},
 	}
 
+	pageCSS := writeFile(t, filepath.Join(t.TempDir(), "page.css"), "@page { size: letter; margin: 10%; }")
 	pdf := []outputCase{
 		{
 			name:  "default page size",
@@ -202,6 +203,11 @@ func TestConvertFlagCombinations(t *testing.T) {
 			name:  "explicit format with page-size and margin",
 			flags: []string{"--format", "pdf", "--page-size", "legal", "--margin", "0"},
 			want:  []string{"%PDF-", "/MediaBox [0 0 612.0 1008.0]"},
+		},
+		{
+			name:  "page rule with page-size",
+			flags: []string{"--additional-css", pageCSS, "--page-size", "Legal"},
+			want:  []string{"%PDF-", "/MediaBox [0 0 612.0 792.0]"},
 		},
 		{
 			name: "CSS, safe-mode and typography",

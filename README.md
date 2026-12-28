@@ -65,6 +65,28 @@ the same file, the command fails and leaves it unchanged.
 Fractions are converted only when they stand alone: `1/2/2026`, `11/2`, `docs/1/2`, code and URLs
 are left as they are. To keep a single fraction as typed, escape its slash: `1\/2`.
 
+### PDF Output
+
+The output is a PDF if its name ends with `.pdf`, or with `--format pdf`:
+
+```bash
+mdtohtml input.md output.pdf --page-size Letter --margin 2cm
+mdtohtml batch ./docs --out-dir ./pdf --format pdf
+```
+
+- `--page-size` (default: "A4") - A4, Letter, Legal, A3, A5 or Tabloid
+- `--margin` (default: "1.25in") - Margin of all sides, in `pt`, `in`, `cm` or `mm`
+
+`@page` rules in the CSS (`--css-file`, `--css-url`, `--additional-css`, or a `<style>` in the Markdown)
+take precedence over these options. Sides without a margin in the CSS keep the value of `--margin`.
+
+```css
+@page { size: letter landscape; margin: 10%; }
+@page :first { margin-top: 5cm; }
+@page :left { @bottom-left { content: counter(page); } }
+@page :right { @bottom-right { content: counter(page); } }
+```
+
 ### Batch Command
 
 Convert multiple Markdown files at once:

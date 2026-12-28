@@ -113,6 +113,13 @@ testcases:
           - result.code ShouldEqual 0
           - result.systemout ShouldContainSubstring "OK"
 
+  - name: page rule in the CSS sets the page size
+    steps:
+      - type: exec
+        script: 'echo "@page { size: letter landscape; margin: 10%; }" > {{.out}}/page.css && {{.bin}} --additional-css {{.out}}/page.css {{.fix}}/simple/headings.md {{.out}}/page-rule.pdf && grep -ac "/MediaBox \[0 0 792.0 612.0\]" {{.out}}/page-rule.pdf'
+        assertions:
+          - result.code ShouldEqual 0
+
   - name: unknown page-size returns exit 1 with explanatory error
     steps:
       - type: exec

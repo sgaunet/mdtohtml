@@ -42,10 +42,10 @@ type Margins struct {
 // Options configures PDF generation.
 type Options struct {
 	// PageSize is the page size identifier (e.g. "A4", "Letter").
-	// Empty defaults to A4.
+	// Empty defaults to A4. An @page CSS rule can override it.
 	PageSize string
 
-	// Margins are the page margins applied unless overridden by an @page CSS rule.
+	// Margins are the page margins. An @page CSS rule can override each side.
 	Margins Margins
 }
 
