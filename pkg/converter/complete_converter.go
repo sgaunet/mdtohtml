@@ -30,11 +30,13 @@ func NewCompleteConverter(opts Options) *CompleteConverter {
 		tmpl = htmldoc.NewGitHubTemplate()
 	}
 
+	goldmarkConverter := NewGoldmarkConverter(opts)
 	return &CompleteConverter{
-		goldmarkConverter: NewGoldmarkConverter(opts),
-		titleExtractor:    heading.NewMarkdownTitleExtractor(),
-		htmlTemplate:      tmpl,
-		noCSS:             opts.NoCSS,
+		goldmarkConverter: goldmarkConverter,
+		// The same parser gives the title the typography of the rendered heading.
+		titleExtractor: heading.NewMarkdownTitleExtractorWithParser(goldmarkConverter.md.Parser()),
+		htmlTemplate:   tmpl,
+		noCSS:          opts.NoCSS,
 	}
 }
 

@@ -39,6 +39,19 @@ testcases:
         assertions:
           - result.systemout ShouldContainSubstring "<title></title>"
 
+  - name: title is the text of the first H1, wherever it is
+    steps:
+      - type: exec
+        script: |
+          printf '![Badge](badge.svg)\n\n# My **bold** `title` #\n' > {{.out}}/badges.md
+          {{.bin}} convert {{.out}}/badges.md {{.out}}/badges.html
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: 'cat {{.out}}/badges.html'
+        assertions:
+          - result.systemout ShouldContainSubstring "<title>My bold title</title>"
+
   - name: lists render with ul ol and task-list classes
     steps:
       - type: exec
