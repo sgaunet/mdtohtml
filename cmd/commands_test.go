@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/sgaunet/mdtohtml/pkg/pdf"
 	"github.com/sgaunet/mdtohtml/pkg/processor"
+	"github.com/spf13/cobra"
 )
 
 // preserve restores the current value of *p when the test ends.
@@ -26,6 +26,14 @@ func preserve[T any](t *testing.T, p *T) {
 // test ends, so call runCommand once per (sub)test, and never in parallel.
 func runCommand(t *testing.T, args ...string) error {
 	t.Helper()
+	_, err := runCommandOutput(t, args...)
+	return err
+}
+
+// runCommandOutput is like runCommand, and also returns what Cobra printed:
+// the error and the usage.
+func runCommandOutput(t *testing.T, args ...string) (string, error) {
+	t.Helper()
 
 	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive, &dryRun} {
 		preserve(t, p)
@@ -35,16 +43,21 @@ func runCommand(t *testing.T, args ...string) error {
 	} {
 		preserve(t, p)
 	}
+	for _, c := range []*cobra.Command{rootCmd, convertCmd, batchCmd, validateCmd} {
+		preserve(t, &c.SilenceUsage)
+	}
 
+	var out strings.Builder
 	rootCmd.SetArgs(args)
-	rootCmd.SetOut(io.Discard)
-	rootCmd.SetErr(io.Discard)
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(&out)
 	t.Cleanup(func() {
 		rootCmd.SetArgs(nil)
 		rootCmd.SetOut(nil)
 		rootCmd.SetErr(nil)
 	})
-	return rootCmd.Execute()
+	err := rootCmd.Execute()
+	return out.String(), err
 }
 
 // errorCase describes a command line that must fail. The error has to wrap
@@ -447,4 +460,82 @@ func TestValidateCommand(t *testing.T) {
 		tc := errorCase{wantErr: os.ErrPermission, wantMsg: "validation failed for " + unreadable}
 		tc.check(t, runCommand(t, "validate", unreadable))
 	})
+}
+
+// TestUsageOnErrors checks that the usage is printed when the command line is
+// wrong, and does not hide the message of the other errors.
+func TestUsageOnErrors(t *testing.T) {
+	dir := t.TempDir()
+	input := writeFile(t, filepath.Join(dir, "in.md"), "# Title\n")
+	missing := filepath.Join(dir, "missing")
+	output := filepath.Join(dir, "out.html")
+
+	tests := []struct {
+		name      string
+		args      []string
+		wantUsage bool
+	}{
+		{name: "root/no arguments", args: []string{}, wantUsage: true},
+		{name: "root/unknown flag", args: []string{"--nope", input, output}, wantUsage: true},
+		{name: "root/invalid flag value", args: []string{"--no-css=maybe", input, output}, wantUsage: true},
+		{name: "convert/one argument", args: []string{"convert", input}, wantUsage: true},
+		{name: "batch/no arguments", args: []string{"batch"}, wantUsage: true},
+		{name: "validate/unknown flag", args: []string{"validate", "--nope", input}, wantUsage: true},
+
+		{name: "root/missing input", args: []string{missing, output}},
+		{name: "root/missing css-file", args: []string{"--css-file", missing, input, output}},
+		{name: "convert/unknown format", args: []string{"convert", "--format", "docx", input, output}},
+		{name: "convert/conversion error", args: []string{"convert", input, filepath.Join(missing, "out.html")}},
+		{name: "batch/missing directory", args: []string{"batch", "--out-dir", missing, missing}},
+		{name: "batch/empty pattern", args: []string{"batch", "--out-dir", missing, "--pattern", "", dir}},
+		{name: "validate/missing file", args: []string{"validate", missing}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := runCommandOutput(t, tt.args...)
+			if err == nil {
+				t.Fatal("expected an error, got nil")
+			}
+			message := "Error: " + err.Error() + "\n"
+			if !tt.wantUsage {
+				if got != message {
+					t.Errorf("output = %q, want only %q", got, message)
+				}
+				return
+			}
+			if !strings.HasPrefix(got, message) || !strings.Contains(got, "Usage:") {
+				t.Errorf("output = %q, want %q and the usage", got, message)
+			}
+		})
+	}
+}
+
+// TestHelpExamples runs the examples of the help texts.
+func TestHelpExamples(t *testing.T) {
+	for _, c := range []*cobra.Command{rootCmd, convertCmd, batchCmd, validateCmd} {
+		if c.Example == "" {
+			t.Errorf("%s has no example", c.Name())
+			continue
+		}
+		for line := range strings.Lines(c.Example) {
+			example := strings.TrimSpace(line)
+			t.Run(example, func(t *testing.T) {
+				dir := t.TempDir()
+				for _, name := range []string{"README.md", "input.md", "document.md", "docs/a.md"} {
+					writeFile(t, filepath.Join(dir, filepath.FromSlash(name)), "# Title\n")
+				}
+				t.Chdir(dir)
+
+				// The quotes only protect the patterns from the shell.
+				args := strings.Fields(strings.ReplaceAll(example, `"`, ""))
+				if args[0] != rootCmd.Name() {
+					t.Fatalf("the example does not start with %q", rootCmd.Name())
+				}
+				if err := runCommand(t, args[1:]...); err != nil {
+					t.Errorf("the example fails: %v", err)
+				}
+			})
+		}
+	}
 }

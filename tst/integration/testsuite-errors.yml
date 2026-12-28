@@ -18,6 +18,16 @@ testcases:
         assertions:
           - result.code ShouldEqual 1
           - result.systemerr ShouldContainSubstring "accepts 2 arg"
+          - result.systemerr ShouldContainSubstring "Usage:"
+
+  - name: a missing input file is reported without the usage
+    steps:
+      - type: exec
+        script: '{{.bin}} {{.out}}/missing.md {{.out}}/x.html'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "input file not found"
+          - result.systemerr ShouldNotContainSubstring "Usage:"
 
   - name: convert with one argument fails
     steps:

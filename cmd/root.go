@@ -36,9 +36,12 @@ var rootCmd = &cobra.Command{
 	Long: `mdtohtml is a command-line tool that converts Markdown files to HTML with GitHub-style CSS.
 It supports GitHub Flavored Markdown, definition lists, footnotes, and typographic enhancements.`,
 	Args: cobra.ExactArgs(2), //nolint:mnd // requires exactly 2 args: input and output
-	RunE: convert,
+	// Cobra runs this for all commands, once the flags and the arguments are
+	// valid. The usage does not help with the errors that come after.
+	PersistentPreRun: func(cmd *cobra.Command, _ []string) { cmd.SilenceUsage = true },
+	RunE:             convert,
 	Example: `  mdtohtml README.md README.html
-  mdtohtml -smartypants=false input.md output.html`,
+  mdtohtml --smartypants=false input.md output.html`,
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.

@@ -12,7 +12,7 @@ This is the default behavior when no subcommand is specified.`,
 	Args: cobra.ExactArgs(2), //nolint:mnd // requires exactly 2 args: input and output
 	RunE: convert,
 	Example: `  mdtohtml convert README.md README.html
-  mdtohtml convert -smartypants=false input.md output.html`,
+  mdtohtml convert --smartypants=false input.md output.html`,
 }
 
 func init() {
