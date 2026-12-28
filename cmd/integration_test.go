@@ -532,6 +532,65 @@ func TestBatchDotfiles(t *testing.T) {
 	}
 }
 
+// TestBatchSkipsDirectories checks that directories matching the pattern are
+// neither converted nor listed by a dry run.
+func TestBatchSkipsDirectories(t *testing.T) {
+	newInput := func(t *testing.T) string {
+		t.Helper()
+		dir := t.TempDir()
+		for _, name := range []string{"a.md", "release.md/notes.md", "z.md"} {
+			writeFile(t, filepath.Join(dir, filepath.FromSlash(name)), "# Title\n")
+		}
+		return dir
+	}
+
+	tests := []struct {
+		name  string
+		flags []string
+		files []string // input files to convert, without extension
+	}{
+		{name: "flat", files: []string{"a", "z"}},
+		{name: "recursive", flags: []string{"--recursive"}, files: []string{"a", "release.md/notes", "z"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input, out := newInput(t), filepath.Join(t.TempDir(), "out")
+			args := slices.Concat([]string{"batch", "--out-dir", out}, tt.flags, []string{input})
+			if err := runCommand(t, args...); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			var want []string
+			for _, name := range tt.files {
+				want = append(want, name+".html")
+			}
+			if got := listFiles(t, out); !slices.Equal(got, want) {
+				t.Errorf("output files = %v, want %v", got, want)
+			}
+		})
+
+		t.Run(tt.name+" (dry run)", func(t *testing.T) {
+			input, out := newInput(t), filepath.Join(t.TempDir(), "out")
+			preview := captureBatchOutput(t)
+			args := slices.Concat([]string{"batch", "--dry-run", "--out-dir", out}, tt.flags, []string{input})
+			if err := runCommand(t, args...); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			want := fmt.Sprintf("Dry run: %d matched\n", len(tt.files))
+			for _, name := range tt.files {
+				path := filepath.FromSlash(name)
+				want += filepath.Join(input, path+".md") + " -> " + filepath.Join(out, path+".html") + "\n"
+			}
+			if got := preview.String(); got != want {
+				t.Errorf("preview = %q, want %q", got, want)
+			}
+			assertNotExist(t, out)
+		})
+	}
+}
+
 // TestSameInputAndOutput checks that a source is never replaced by its own
 // conversion, however the output is spelled.
 func TestSameInputAndOutput(t *testing.T) {

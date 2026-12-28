@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 )
@@ -105,15 +106,26 @@ func previewFiles(w io.Writer, plan []FileInfo) error {
 	return nil
 }
 
+// findFiles returns the files matching the pattern. It leaves out directories
+// and links to directories, whose name can match too.
 func (p *FileProcessor) findFiles(dir string, options ProcessOptions) ([]string, error) {
 	if options.Recursive {
-		return p.findFilesRecursive(dir, options.Pattern)
+		files, err := p.findFilesRecursive(dir, options.Pattern)
+		return slices.DeleteFunc(files, isDirectory), err
 	}
 	files, err := filepath.Glob(filepath.Join(dir, options.Pattern))
 	if err != nil {
 		return nil, fmt.Errorf("error finding files with pattern '%s': %w", options.Pattern, err)
 	}
-	return files, nil
+	return slices.DeleteFunc(files, isDirectory), nil
+}
+
+// isDirectory reports whether path is a directory or a link to one. It is false
+// for a path that cannot be read, such as a broken link: the converter reports
+// the error.
+func isDirectory(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 func (p *FileProcessor) findFilesRecursive(dir, pattern string) ([]string, error) {
