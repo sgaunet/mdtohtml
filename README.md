@@ -79,6 +79,9 @@ mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
 # Process directories recursively
 mdtohtml batch ./docs --recursive --out-dir ./output
 
+# Preview the PDF paths without writing anything
+mdtohtml batch ./docs --recursive --out-dir ./output --format pdf --dry-run
+
 # With typography options
 mdtohtml batch ./docs --out-dir ./html --smartypants=false
 ```
@@ -87,6 +90,9 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 - `-o, --out-dir` (default: ".") - Output directory for HTML files
 - `-p, --pattern` (default: "*.md") - File pattern to match
 - `-r, --recursive` - Process directories recursively
+- `--dry-run` - List the matching inputs and their output paths without creating directories,
+  converting files, or loading local or remote CSS. This checks for input/output conflicts
+  but does not test whether the files are readable or the destination is writable.
 - Plus all [typography options](#convert-command-default) from convert command
 
 **Symbolic links:** The batch command matches a link by its own filename.

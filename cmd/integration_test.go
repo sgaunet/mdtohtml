@@ -408,6 +408,57 @@ func TestBatchFlagCombinations(t *testing.T) {
 	}
 }
 
+func TestBatchDryRun(t *testing.T) {
+	t.Run("recursive PDF preview", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeFile(t, filepath.Join(dir, "sub", "guide.markdown"), "# Guide\n")
+		writeFile(t, filepath.Join(dir, "skip.md"), "# Skip\n")
+		out := filepath.Join(dir, "out")
+		var preview strings.Builder
+		batchCmd.SetOut(&preview)
+		t.Cleanup(func() { batchCmd.SetOut(nil) })
+
+		err := runCommand(t, "batch", "--dry-run", "--recursive", "--pattern", "*.markdown",
+			"--format", "pdf", "--css-url", "unused://style.css", "--out-dir", out, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := input + " -> " + filepath.Join(out, "sub", "guide.pdf")
+		if got := preview.String(); !strings.Contains(got, want) || strings.Contains(got, "skip.md") {
+			t.Errorf("preview = %q, want only %q", got, want)
+		}
+		assertNotExist(t, out)
+	})
+
+	t.Run("preserves existing HTML", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "guide.md"), "# New\n")
+		output := writeFile(t, filepath.Join(dir, "guide.html"), "old")
+		if err := runCommand(t, "batch", "--dry-run", "--out-dir", dir, dir); err != nil {
+			t.Fatal(err)
+		}
+		if got := readFile(t, output); got != "old" {
+			t.Errorf("existing output changed: %q", got)
+		}
+	})
+
+	t.Run("no matches", func(t *testing.T) {
+		dir := t.TempDir()
+		out := filepath.Join(dir, "out")
+		if err := runCommand(t, "batch", "--dry-run", "--out-dir", out, dir); err != nil {
+			t.Fatal(err)
+		}
+		assertNotExist(t, out)
+	})
+
+	t.Run("same input and output", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeFile(t, filepath.Join(dir, "page.html"), "# Page\n")
+		tc := errorCase{wantErr: converter.ErrSameFile, wantMsg: input}
+		tc.check(t, runCommand(t, "batch", "--dry-run", "--out-dir", dir, "--pattern", "*.html", dir))
+	})
+}
+
 // TestBatchDotfiles checks that dotfiles without an extension keep their name,
 // instead of all being written to the same output.
 func TestBatchDotfiles(t *testing.T) {

@@ -2,6 +2,7 @@ package processor
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -32,13 +33,10 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return fmt.Errorf("%w '%s': %w", ErrInvalidPattern, options.Pattern, err)
 	}
 
-	// Create output directory
-	const defaultDirMode = 0755
-	if err := os.MkdirAll(options.OutputDir, defaultDirMode); err != nil {
-		if os.IsPermission(err) {
-			return fmt.Errorf("permission denied creating output directory '%s': %w", options.OutputDir, err)
+	if options.Preview == nil {
+		if err := createOutputDir(options.OutputDir); err != nil {
+			return err
 		}
-		return fmt.Errorf("error creating output directory '%s': %w", options.OutputDir, err)
 	}
 
 	// Find files to process
@@ -47,19 +45,21 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return fmt.Errorf("error finding files matching '%s' in '%s': %w", options.Pattern, dir, err)
 	}
 
+	// Check every output path before writing anything
+	if options.OutputExt == "" {
+		options.OutputExt = DefaultOutputExt
+	}
+	plan, err := planConversions(files, dir, options.OutputDir, options.OutputExt)
+	if err != nil {
+		return fmt.Errorf("batch processing '%s': %w", dir, err)
+	}
+
+	if options.Preview != nil {
+		return previewFiles(options.Preview, plan)
+	}
 	if len(files) == 0 {
 		fmt.Printf("No files matching pattern '%s' found in '%s'\n", options.Pattern, dir)
 		return nil
-	}
-
-	// Check every output path before writing anything
-	ext := options.OutputExt
-	if ext == "" {
-		ext = DefaultOutputExt
-	}
-	plan, err := planConversions(files, dir, options.OutputDir, ext)
-	if err != nil {
-		return fmt.Errorf("batch processing '%s': %w", dir, err)
 	}
 
 	// Process each file
@@ -69,6 +69,32 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 	}
 
 	fmt.Printf("Successfully converted %d files to '%s'\n", len(files), options.OutputDir)
+	return nil
+}
+
+func createOutputDir(dir string) error {
+	const defaultDirMode = 0755
+	if err := os.MkdirAll(dir, defaultDirMode); err != nil {
+		if os.IsPermission(err) {
+			return fmt.Errorf("permission denied creating output directory '%s': %w", dir, err)
+		}
+		return fmt.Errorf("error creating output directory '%s': %w", dir, err)
+	}
+	return nil
+}
+
+func previewFiles(w io.Writer, plan []FileInfo) error {
+	if _, err := fmt.Fprintf(w, "Dry run: %d matched\n", len(plan)); err != nil {
+		return fmt.Errorf("writing preview: %w", err)
+	}
+	for _, f := range plan {
+		if err := converter.CheckOutputPath(f.InputPath, f.OutputPath); err != nil {
+			return fmt.Errorf("previewing '%s': %w", f.InputPath, err)
+		}
+		if _, err := fmt.Fprintf(w, "%s -> %s\n", f.InputPath, f.OutputPath); err != nil {
+			return fmt.Errorf("writing preview: %w", err)
+		}
+	}
 	return nil
 }
 
