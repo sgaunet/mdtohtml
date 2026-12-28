@@ -24,14 +24,16 @@ By default, processes all *.md files in the specified directory.`,
 	RunE: batchConvert,
 	Example: `  mdtohtml batch ./docs --out-dir ./html
   mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
-  mdtohtml batch ./docs --recursive --out-dir ./output`,
+  mdtohtml batch ./docs --recursive --out-dir ./output
+  mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output`,
 }
 
 func init() {
 	rootCmd.AddCommand(batchCmd)
 
 	batchCmd.Flags().StringVarP(&outputDir, "out-dir", "o", ".", "Output directory for HTML files")
-	batchCmd.Flags().StringVarP(&pattern, "pattern", "p", "*.md", "File pattern to match")
+	batchCmd.Flags().StringVarP(&pattern, "pattern", "p", "*.md",
+		`File pattern to match; with a "/", it matches the path relative to the input directory`)
 	batchCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Process directories recursively")
 	batchCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Preview input and output paths without writing files")
 	batchCmd.Flags().BoolVar(&smartypants, "smartypants", true,

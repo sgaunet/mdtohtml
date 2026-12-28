@@ -105,6 +105,9 @@ mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
 # Process directories recursively
 mdtohtml batch ./docs --recursive --out-dir ./output
 
+# Only process a part of the tree
+mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output
+
 # Preview the PDF paths without writing anything
 mdtohtml batch ./docs --recursive --out-dir ./output --format pdf --dry-run
 
@@ -114,7 +117,7 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 
 **Options:**
 - `-o, --out-dir` (default: ".") - Output directory for HTML files
-- `-p, --pattern` (default: "*.md") - File pattern to match
+- `-p, --pattern` (default: "*.md") - File pattern to match, see "Patterns" below
 - `-r, --recursive` - Process directories recursively
 - `--dry-run` - List the matching inputs and their output paths without creating directories,
   converting files, or loading local or remote CSS. It stops with an
@@ -124,12 +127,21 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
   can be created and written to.
 - Plus all [typography options](#convert-command-default) from convert command
 
+**Patterns:** A pattern without a `/`, such as `*.md`, matches the name of the files: those of the
+input directory, and with `--recursive` those of all its subdirectories. A pattern with a `/`, such
+as `guides/*.md`, matches the path relative to the input directory. With `--recursive`, `**` matches
+any number of directories, including none: `guides/**/*.md` selects every `.md` file below `guides`.
+The batch stops with an error if the pattern is empty, malformed, absolute or outside the input
+directory (`../*.md`), or if it uses `**` as a directory without `--recursive`. Quote the pattern, so
+that the shell does not expand it.
+
 **Symbolic links:** The batch command matches a link by its own filename.
 For example, `alias.md` pointing to `source.txt` produces `alias.html` with
 the contents of `source.txt`. The target can be outside the input directory.
 A matching broken link stops the batch with a read error. A link to a directory
 is skipped, and a recursive walk does not descend into it. This does not apply to
-the input directory itself, which can be a link.
+the input directory itself, which can be a link. Without `--recursive`, a pattern such as
+`linked/*.md` does match the files of a linked directory.
 
 **Directories:** A directory is never converted, even if its name matches the pattern, such as
 `release.md/`. With `--recursive`, the matching files inside it are still converted.

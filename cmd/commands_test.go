@@ -296,6 +296,30 @@ func TestBatchCommandErrors(t *testing.T) {
 			wantMsg: "batch processing failed",
 		},
 		{
+			name:    "empty pattern",
+			args:    []string{"--pattern", "", docs},
+			wantErr: processor.ErrInvalidPattern,
+			wantMsg: "the pattern is empty",
+		},
+		{
+			name:    "pattern outside the input directory",
+			args:    []string{"--pattern", "../*.md", docs},
+			wantErr: processor.ErrInvalidPattern,
+			wantMsg: "'../*.md'",
+		},
+		{
+			name:    "recursive with a pattern outside the input directory",
+			args:    []string{"--recursive", "--pattern", "../*.md", docs},
+			wantErr: processor.ErrInvalidPattern,
+			wantMsg: "'../*.md'",
+		},
+		{
+			name:    "double star without recursive",
+			args:    []string{"--pattern", "**/*.md", docs},
+			wantErr: processor.ErrInvalidPattern,
+			wantMsg: "'**'",
+		},
+		{
 			name:    "dry run rejects conflicting CSS flags",
 			args:    []string{"--dry-run", "--no-css", "--css-file", css, docs},
 			wantErr: errConflictingCSS,

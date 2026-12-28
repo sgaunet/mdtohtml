@@ -30,9 +30,8 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return fmt.Errorf("%w: %s", ErrDirectoryNotExist, dir)
 	}
 
-	// Validate glob pattern
-	if _, err := filepath.Match(options.Pattern, ""); err != nil {
-		return fmt.Errorf("%w '%s': %w", ErrInvalidPattern, options.Pattern, err)
+	if err := validatePattern(options.Pattern, options.Recursive); err != nil {
+		return err
 	}
 
 	if err := prepareOutputDir(options); err != nil {
@@ -113,7 +112,7 @@ func (p *FileProcessor) findFiles(dir string, options ProcessOptions) ([]string,
 		files, err := p.findFilesRecursive(dir, options.Pattern)
 		return slices.DeleteFunc(files, isDirectory), err
 	}
-	files, err := filepath.Glob(filepath.Join(dir, options.Pattern))
+	files, err := filepath.Glob(filepath.Join(escapeGlob(dir), options.Pattern))
 	if err != nil {
 		return nil, fmt.Errorf("error finding files with pattern '%s': %w", options.Pattern, err)
 	}
@@ -138,7 +137,14 @@ func walkRoot(dir string) string {
 	return dir
 }
 
+// findFilesRecursive returns the files whose path relative to dir matches the
+// pattern. A pattern without a separator matches at any depth.
 func (p *FileProcessor) findFilesRecursive(dir, pattern string) ([]string, error) {
+	elements := splitPath(filepath.Clean(pattern))
+	if len(elements) == 1 {
+		elements = []string{anyDirs, elements[0]}
+	}
+
 	var files []string
 	err := filepath.WalkDir(walkRoot(dir), func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -147,11 +153,11 @@ func (p *FileProcessor) findFilesRecursive(dir, pattern string) ([]string, error
 		if d.IsDir() {
 			return nil
 		}
-		matched, matchErr := filepath.Match(pattern, filepath.Base(path))
-		if matchErr != nil {
-			return fmt.Errorf("%w '%s': %w", ErrInvalidPattern, pattern, matchErr)
+		relPath, relErr := filepath.Rel(dir, path)
+		if relErr != nil {
+			return fmt.Errorf("error locating '%s': %w", path, relErr)
 		}
-		if matched {
+		if matchPath(elements, splitPath(relPath)) {
 			files = append(files, path)
 		}
 		return nil
