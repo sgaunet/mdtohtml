@@ -396,6 +396,18 @@ func TestBatchFlagCombinations(t *testing.T) {
 		files []string // the exact files expected in the output directory
 	}{
 		{
+			name:  "overlapping patterns",
+			flags: []string{"-p", "*.markdown", "--pattern", "*.md", "-p", "top.*"},
+			want:  []string{smartText, defaultCSS},
+			files: []string{"other.html", "top.html"},
+		},
+		{
+			name:  "recursive name and path patterns",
+			flags: []string{"-r", "-p", "*.markdown", "-p", "sub/**/*.m*"},
+			want:  []string{smartText, defaultCSS},
+			files: []string{"other.html", "sub/deep/leaf.html", "sub/inner.html"},
+		},
+		{
 			name:  "recursive with pattern",
 			flags: []string{"--recursive", "--pattern", "*.markdown"},
 			want:  []string{smartText, defaultCSS},
@@ -501,6 +513,26 @@ func captureBatchOutput(t *testing.T) *strings.Builder {
 // TestBatchDryRun checks that a dry run prints the planned conversions, and
 // neither writes files nor loads the CSS.
 func TestBatchDryRun(t *testing.T) {
+	t.Run("multiple patterns keep literal commas and list each match once", func(t *testing.T) {
+		dir := t.TempDir()
+		first := writeFile(t, filepath.Join(dir, "a,b.md"), "# One\n")
+		second := writeFile(t, filepath.Join(dir, "guide.markdown"), "# Two\n")
+		writeFile(t, filepath.Join(dir, "skip.md"), "# Skip\n")
+		out := filepath.Join(dir, "out")
+		preview := captureBatchOutput(t)
+		err := runCommand(t, "batch", "--dry-run", "-p", "*.markdown", "-p", "a,b.md",
+			"--pattern", "guide.*", "--out-dir", out, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "Dry run: 2 matched\n" + first + " -> " + filepath.Join(out, "a,b.html") + "\n" +
+			second + " -> " + filepath.Join(out, "guide.html") + "\n"
+		if got := preview.String(); got != want {
+			t.Errorf("preview = %q, want %q", got, want)
+		}
+		assertNotExist(t, out)
+	})
+
 	t.Run("recursive PDF preview", func(t *testing.T) {
 		dir := t.TempDir()
 		input := writeFile(t, filepath.Join(dir, "sub", "guide.markdown"), "# Guide\n")
@@ -759,6 +791,13 @@ func TestBatchCollision(t *testing.T) {
 		flags   []string
 		wantMsg string
 	}{
+		{
+			name:    "different patterns target one file",
+			files:   []string{"foo.markdown", "foo.md"},
+			out:     "out",
+			flags:   []string{"-p", "*.md", "-p", "*.markdown"},
+			wantMsg: "would both be written to",
+		},
 		{
 			name:    "two sources for one html file",
 			files:   []string{"foo.markdown", "foo.md"},

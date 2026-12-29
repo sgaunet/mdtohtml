@@ -12,7 +12,7 @@ import (
 
 var (
 	outputDir string
-	pattern   string
+	patterns  []string
 	recursive bool
 	dryRun    bool
 	progress  int
@@ -30,6 +30,7 @@ By default, processes all *.md files in the specified directory.`,
 	RunE: batchConvert,
 	Example: `  mdtohtml batch ./docs --out-dir ./html
   mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
+  mdtohtml batch ./docs -p "*.md" -p "*.markdown" --out-dir ./public
   mdtohtml batch ./docs --recursive --out-dir ./output
   mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output`,
 }
@@ -38,8 +39,8 @@ func init() {
 	rootCmd.AddCommand(batchCmd)
 
 	batchCmd.Flags().StringVarP(&outputDir, "out-dir", "o", ".", "Output directory for HTML files")
-	batchCmd.Flags().StringVarP(&pattern, "pattern", "p", "*.md",
-		`File pattern to match; with a "/", it matches the path relative to the input directory`)
+	batchCmd.Flags().StringArrayVarP(&patterns, "pattern", "p", nil,
+		`File pattern to match (default "*.md"); repeat to match any pattern. A "/" selects relative paths`)
 	batchCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Process directories recursively")
 	batchCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Preview input and output paths without writing files")
 	batchCmd.Flags().IntVar(&progress, "progress", 0, "Report every N successful conversions (default 10)")
@@ -113,7 +114,8 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 
 	processOptions := processor.ProcessOptions{
 		OutputDir: outputDir,
-		Pattern:   pattern,
+		Pattern:   "*.md",
+		Patterns:  patterns,
 		Recursive: recursive,
 		OutputExt: extForFormat(format),
 		Status:    cmd.OutOrStdout(),

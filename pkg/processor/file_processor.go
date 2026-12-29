@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 )
@@ -31,7 +32,8 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return fmt.Errorf("%w: %s", ErrDirectoryNotExist, dir)
 	}
 
-	if err := validatePattern(options.Pattern, options.Recursive); err != nil {
+	patterns, err := options.validatedPatterns()
+	if err != nil {
 		return err
 	}
 
@@ -40,9 +42,9 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 	}
 
 	// Find files to process
-	files, err := p.findFiles(dir, options)
+	files, err := p.findFiles(dir, patterns, options.Recursive)
 	if err != nil {
-		return fmt.Errorf("error finding files matching '%s' in '%s': %w", options.Pattern, dir, err)
+		return fmt.Errorf("error finding files matching '%s' in '%s': %w", strings.Join(patterns, "', '"), dir, err)
 	}
 
 	// Check every output path before writing anything
@@ -58,7 +60,7 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return previewFiles(options.Preview, plan)
 	}
 	if len(files) == 0 {
-		options.logger().Printf("No files matching pattern '%s' found in '%s'", options.Pattern, dir)
+		options.logger().Printf("No files matching pattern '%s' found in '%s'", strings.Join(patterns, "', '"), dir)
 		return nil
 	}
 
@@ -109,16 +111,25 @@ func previewFiles(w io.Writer, plan []FileInfo) error {
 	return nil
 }
 
-// findFiles returns the files matching the pattern. It leaves out directories
+// findFiles returns each file matching any pattern once. It leaves out directories
 // and links to directories, whose name can match too.
-func (p *FileProcessor) findFiles(dir string, options ProcessOptions) ([]string, error) {
-	if options.Recursive {
-		files, err := p.findFilesRecursive(dir, options.Pattern)
+func (p *FileProcessor) findFiles(dir string, patterns []string, recursive bool) ([]string, error) {
+	if recursive {
+		files, err := p.findFilesRecursive(dir, patterns)
 		return slices.DeleteFunc(files, isDirectory), err
 	}
-	files, err := filepath.Glob(filepath.Join(escapeGlob(dir), options.Pattern))
-	if err != nil {
-		return nil, fmt.Errorf("error finding files with pattern '%s': %w", options.Pattern, err)
+	var files []string
+	root := escapeGlob(dir)
+	for _, pattern := range patterns {
+		matches, err := filepath.Glob(filepath.Join(root, pattern))
+		if err != nil {
+			return nil, fmt.Errorf("error finding files with pattern '%s': %w", pattern, err)
+		}
+		files = append(files, matches...)
+	}
+	if len(patterns) > 1 {
+		slices.Sort(files)
+		files = slices.Compact(files)
 	}
 	return slices.DeleteFunc(files, isDirectory), nil
 }
@@ -141,12 +152,16 @@ func walkRoot(dir string) string {
 	return dir
 }
 
-// findFilesRecursive returns the files whose path relative to dir matches the
-// pattern. A pattern without a separator matches at any depth.
-func (p *FileProcessor) findFilesRecursive(dir, pattern string) ([]string, error) {
-	elements := splitPath(filepath.Clean(pattern))
-	if len(elements) == 1 {
-		elements = []string{anyDirs, elements[0]}
+// findFilesRecursive matches all patterns in a single walk. A pattern without
+// a separator matches at any depth.
+func (p *FileProcessor) findFilesRecursive(dir string, patterns []string) ([]string, error) {
+	globs := make([][]string, 0, len(patterns))
+	for _, pattern := range patterns {
+		elements := splitPath(filepath.Clean(pattern))
+		if len(elements) == 1 {
+			elements = []string{anyDirs, elements[0]}
+		}
+		globs = append(globs, elements)
 	}
 
 	var files []string
@@ -161,8 +176,12 @@ func (p *FileProcessor) findFilesRecursive(dir, pattern string) ([]string, error
 		if relErr != nil {
 			return fmt.Errorf("error locating '%s': %w", path, relErr)
 		}
-		if matchPath(elements, splitPath(relPath)) {
-			files = append(files, path)
+		elements := splitPath(relPath)
+		for _, glob := range globs {
+			if matchPath(glob, elements) {
+				files = append(files, path)
+				break
+			}
 		}
 		return nil
 	})
