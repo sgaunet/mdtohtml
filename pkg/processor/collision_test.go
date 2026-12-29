@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 	"github.com/sgaunet/mdtohtml/pkg/processor"
@@ -82,6 +83,12 @@ func TestProcessDirectory_OutputNames(t *testing.T) {
 		collision []string // the two inputs, then the output they share
 		want      []string // expected outputs, when there is no collision
 	}{
+		{
+			name:      "two files share a template output",
+			inputs:    []string{"a.md", "b.md"},
+			options:   processor.ProcessOptions{Pattern: "*.md", OutputTemplate: "index"},
+			collision: []string{"a.md", "b.md", "index.html"},
+		},
 		{
 			name:      "two extensions",
 			inputs:    []string{"a.md", "foo.markdown", "foo.md"},
@@ -221,4 +228,26 @@ func TestProcessDirectory_Rerun(t *testing.T) {
 	if got, want := listOutputs(t, output), []string{"a.html", "sub/b.html"}; !slices.Equal(got, want) {
 		t.Errorf("output files = %v, want %v", got, want)
 	}
+}
+
+func TestProcessDirectory_TemplateDate(t *testing.T) {
+	input, output := t.TempDir(), t.TempDir()
+	writeInputs(t, input, "{date}.md", "guide.md")
+	opts := processor.ProcessOptions{
+		OutputDir: output, Pattern: "*.md", OutputTemplate: "{date}-{name}",
+	}
+	before := time.Now().Format(time.DateOnly)
+	if err := newProcessor().ProcessDirectory(input, opts); err != nil {
+		t.Fatal(err)
+	}
+	after := time.Now().Format(time.DateOnly)
+
+	// The literal braces in the input name must survive substitution.
+	got := listOutputs(t, output)
+	for _, date := range []string{before, after} {
+		if slices.Equal(got, []string{date + "-guide.html", date + "-{date}.html"}) {
+			return
+		}
+	}
+	t.Errorf("expected the same date on both outputs, got %v", got)
 }

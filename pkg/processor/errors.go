@@ -7,6 +7,8 @@ var (
 	ErrDirectoryNotExist = errors.New("directory does not exist")
 	// ErrInvalidPattern is returned when a glob pattern is malformed.
 	ErrInvalidPattern = errors.New("invalid file pattern")
+	// ErrInvalidOutputTemplate is returned for an unknown placeholder or path separator.
+	ErrInvalidOutputTemplate = errors.New("invalid output template")
 	// ErrPathTraversal is returned when an output path escapes the output directory.
 	ErrPathTraversal = errors.New("path traversal detected")
 	// ErrOutputCollision is returned when converting a file would overwrite

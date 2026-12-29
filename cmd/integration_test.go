@@ -558,6 +558,22 @@ func TestBatchDryRun(t *testing.T) {
 		assertNotExist(t, out)
 	})
 
+	t.Run("template uses the input directory and stem", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeFile(t, filepath.Join(dir, "sub", "guide.en.md"), "# Guide")
+		out := filepath.Join(dir, "out")
+		preview := captureBatchOutput(t)
+		err := runCommand(t, "batch", "--dry-run", "--recursive", "--output-template", "{dir}-{name}", "--out-dir", out, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "Dry run: 1 matched\n" + input + " -> " + filepath.Join(out, "sub", "sub-guide.en.html") + "\n"
+		if got := preview.String(); got != want {
+			t.Errorf("preview = %q, want %q", got, want)
+		}
+		assertNotExist(t, out)
+	})
+
 	t.Run("preserves existing HTML", func(t *testing.T) {
 		dir := t.TempDir()
 		input := writeFile(t, filepath.Join(dir, "guide.md"), "# New\n")

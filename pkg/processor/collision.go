@@ -3,6 +3,7 @@ package processor
 import (
 	"fmt"
 	"os"
+	"time"
 )
 
 // planConversions returns the output path of every file. It fails with
@@ -11,14 +12,21 @@ import (
 //
 // A file that would be written onto itself is not reported here: the converter
 // does it, see [converter.CheckOutputPath].
-func planConversions(files []string, inputDir, outputDir, ext string) ([]FileInfo, error) {
+func planConversions(files []string, inputDir string, options ProcessOptions) ([]FileInfo, error) {
+	if options.OutputExt == "" {
+		options.OutputExt = DefaultOutputExt
+	}
 	plan := make([]FileInfo, 0, len(files))
 	claimed := make(map[string]string, len(files)) // output path to input path
 	var inputs fileSet
+	date := time.Now().Format(time.DateOnly)
 
 	for _, file := range files {
-		output := GetOutputPathExt(file, inputDir, outputDir, ext)
-		if err := ValidateOutputPath(output, outputDir); err != nil {
+		output, err := outputPath(file, inputDir, options, date)
+		if err != nil {
+			return nil, err
+		}
+		if err := ValidateOutputPath(output, options.OutputDir); err != nil {
 			return nil, err
 		}
 		if other, found := claimed[output]; found {

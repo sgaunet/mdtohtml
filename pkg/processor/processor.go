@@ -22,6 +22,12 @@ type ProcessOptions struct {
 	// OutputDir is the directory where converted files will be written
 	OutputDir string
 
+	// OutputTemplate sets the filename before the extension. It can contain
+	// {name} for the input stem, {dir} for its parent directory name and
+	// {date} for the local date of the batch (YYYY-MM-DD). An empty template
+	// preserves the input stem. The relative directory stays the same.
+	OutputTemplate string
+
 	// Pattern is the file pattern to match, with the syntax of [filepath.Match].
 	// Without a separator ("*.md"), it matches the name of the files: those of
 	// the input directory, and with Recursive those of its subdirectories.
