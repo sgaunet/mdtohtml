@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
+	"io"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 	"github.com/sgaunet/mdtohtml/pkg/processor"
@@ -13,7 +15,11 @@ var (
 	pattern   string
 	recursive bool
 	dryRun    bool
+	progress  int
+	quiet     bool
 )
+
+var errProgressInterval = errors.New("--progress requires a positive interval")
 
 var batchCmd = &cobra.Command{
 	Use:   "batch [input-dir]",
@@ -36,6 +42,10 @@ func init() {
 		`File pattern to match; with a "/", it matches the path relative to the input directory`)
 	batchCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Process directories recursively")
 	batchCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Preview input and output paths without writing files")
+	batchCmd.Flags().IntVar(&progress, "progress", 0, "Report every N successful conversions (default 10)")
+	batchCmd.Flags().Lookup("progress").NoOptDefVal = "10"
+	batchCmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "Suppress conversion status messages")
+	batchCmd.MarkFlagsMutuallyExclusive("progress", "quiet")
 	batchCmd.Flags().BoolVar(&smartypants, "smartypants", true,
 		`Convert quotes to curly quotes, -- to en/em-dash, ... to ellipsis`)
 	batchCmd.Flags().BoolVar(&latexdashes, "latexdashes", true,
@@ -64,6 +74,10 @@ func batchCSS() (string, string, error) {
 }
 
 func batchConvert(cmd *cobra.Command, args []string) error {
+	if cmd.Flags().Changed("progress") && progress <= 0 {
+		return errProgressInterval
+	}
+
 	inputDir := args[0]
 
 	if err := validateInputDir(inputDir); err != nil {
@@ -102,6 +116,11 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 		Pattern:   pattern,
 		Recursive: recursive,
 		OutputExt: extForFormat(format),
+		Status:    cmd.OutOrStdout(),
+		Progress:  progress,
+	}
+	if quiet {
+		processOptions.Status = io.Discard
 	}
 	if dryRun {
 		processOptions.Preview = cmd.OutOrStdout()
