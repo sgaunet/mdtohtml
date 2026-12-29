@@ -36,6 +36,55 @@ testcases:
         assertions:
           - result.code ShouldEqual 0
 
+  - name: progress counts successful conversions instead of listing paths
+    steps:
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --recursive --progress -o {{.out}}/counts'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "Converting 0/3"
+          - result.systemout ShouldContainSubstring "Converting 1/3"
+          - result.systemout ShouldContainSubstring "Converting 2/3"
+          - result.systemout ShouldContainSubstring "Converting 3/3"
+          - result.systemout ShouldContainSubstring "Successfully converted 3 files"
+          - result.systemout ShouldNotContainSubstring " -> "
+
+  - name: progress stops before the failed file
+    steps:
+      - type: exec
+        script: 'mkdir -p {{.out}}/blocked/sub/inner.html'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --recursive --progress -o {{.out}}/blocked'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemout ShouldContainSubstring "Converting 1/3"
+          - result.systemout ShouldNotContainSubstring "Converting 2/3"
+          - result.systemout ShouldNotContainSubstring "Successfully converted"
+          - result.systemerr ShouldContainSubstring "inner.md"
+
+  - name: quiet writes files without printing status
+    steps:
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --quiet -o {{.out}}/quiet'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldBeEmpty
+      - type: exec
+        script: 'test -s {{.out}}/quiet/top.html'
+        assertions:
+          - result.code ShouldEqual 0
+
+  - name: progress and quiet are mutually exclusive
+    steps:
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --progress -q -o {{.out}}/conflict'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "progress"
+          - result.systemerr ShouldContainSubstring "quiet"
+
   - name: pattern that matches no files exits 0 with helpful message
     steps:
       - type: exec

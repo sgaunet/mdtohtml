@@ -111,8 +111,8 @@ mdtohtml batch ./docs --recursive --out-dir ./output
 # Only process a part of the tree
 mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output
 
-# Show a count after every 50 files and at the end
-mdtohtml batch ./docs --out-dir ./html --progress=50
+# Show a running count instead of file names
+mdtohtml batch ./docs --out-dir ./html --progress
 
 # Preview the PDF paths without writing anything
 mdtohtml batch ./docs --recursive --out-dir ./output --format pdf --dry-run
@@ -125,8 +125,9 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 - `-o, --out-dir` (default: ".") - Output directory for HTML files
 - `-p, --pattern` (default: "*.md") - File pattern to match. Repeat to include more patterns.
 - `-r, --recursive` - Process directories recursively
-- `--progress[=N]` - Report every N successful conversions and the final count, in place of the
-  per-file messages. Use `--progress` for every 10 files or `--progress=50` for every 50.
+- `--progress` - Show a count instead of individual file names. For 103 files it starts at
+  `Converting 0/103` and advances after each successful conversion. The count updates in place
+  in a terminal, or on a new line for each update in a pipe or log. The final summary is unchanged.
 - `-q, --quiet` - Suppress conversion messages. Errors and `--dry-run` output remain visible.
   This flag is mutually exclusive with `--progress`.
 - `--dry-run` - List the matching inputs and their output paths without creating directories,

@@ -8,29 +8,24 @@ import (
 )
 
 func TestBatchProgress(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		flags []string
-		want  string
-	}{
-		{"interval", []string{"--progress=2"}, "Converted 2/3 files\nConverted 3/3 files\n"},
-		{"exact multiple", []string{"--progress=3"}, "Converted 3/3 files\n"},
-		{"short batch", []string{"--progress"}, "Converted 3/3 files\n"},
-		{"quiet", []string{"--quiet"}, ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	for _, flag := range []string{"--progress", "--quiet", "-q"} {
+		t.Run(flag, func(t *testing.T) {
 			dir, out := t.TempDir(), t.TempDir()
 			for _, name := range []string{"a.md", "b.md", "c.md"} {
 				writeFile(t, filepath.Join(dir, name), "# Title\n")
 			}
 			writeFile(t, filepath.Join(dir, "skip.txt"), "not Markdown")
 			status := captureBatchOutput(t)
-			args := append([]string{"batch", dir, "-o", out}, tc.flags...)
-			if err := runCommand(t, args...); err != nil {
+			if err := runCommand(t, "batch", dir, "-o", out, flag); err != nil {
 				t.Fatal(err)
 			}
-			if got := status.String(); got != tc.want {
-				t.Errorf("output = %q, want %q", got, tc.want)
+			want := ""
+			if flag == "--progress" {
+				want = "Converting 0/3\nConverting 1/3\nConverting 2/3\nConverting 3/3\n" +
+					"Successfully converted 3 files to '" + out + "'\n"
+			}
+			if got := status.String(); got != want {
+				t.Errorf("output = %q, want %q", got, want)
 			}
 			files, err := os.ReadDir(out)
 			if err != nil || len(files) != 3 {
@@ -44,15 +39,47 @@ func TestBatchProgressFailure(t *testing.T) {
 	dir, out := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(dir, "a.md"), "# A\n")
 	writeFile(t, filepath.Join(dir, "b.md"), "# B\n")
+	writeFile(t, filepath.Join(dir, "c.md"), "# C\n")
 	if err := os.Mkdir(filepath.Join(out, "b.html"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	status := captureBatchOutput(t)
-	if err := runCommand(t, "batch", dir, "-o", out, "--progress=1"); err == nil {
-		t.Fatal("expected an error writing b.html")
+	if err := runCommand(t, "batch", dir, "-o", out, "--progress"); err == nil || !strings.Contains(err.Error(), "b.md") {
+		t.Fatalf("expected an error converting b.md, got %v", err)
 	}
-	if got := status.String(); got != "Converted 1/2 files\n" {
-		t.Errorf("progress includes failed conversion: %q", got)
+	if got := status.String(); got != "Converting 0/3\nConverting 1/3\n" {
+		t.Errorf("unexpected progress before failure: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(out, "a.html")); err != nil {
+		t.Fatal(err)
+	}
+	assertNotExist(t, filepath.Join(out, "c.html"))
+}
+
+func TestBatchProgressTerminal(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		done int
+		want string
+	}{
+		{"complete", 2, "Converting 0/2\rConverting 1/2\rConverting 2/2\n"},
+		{"interrupted", 1, "Converting 0/2\rConverting 1/2\n"},
+		{"not started", -1, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out strings.Builder
+			counter := batchProgress{out: &out, terminal: true}
+			for i := 0; i <= tc.done; i++ {
+				counter.update(i, 2)
+			}
+			if tc.done == 2 && out.String() != tc.want {
+				t.Errorf("counter line still open before summary: %q", out.String())
+			}
+			counter.finish()
+			if got := out.String(); got != tc.want {
+				t.Errorf("output = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -72,7 +99,7 @@ func TestBatchQuietPreview(t *testing.T) {
 }
 
 func TestBatchProgressFlags(t *testing.T) {
-	for _, flags := range [][]string{{"--progress=0"}, {"--progress=-1"}, {"--progress", "--quiet"}} {
+	for _, flags := range [][]string{{"--progress=50"}, {"--progress", "--quiet"}} {
 		t.Run(strings.Join(flags, " "), func(t *testing.T) {
 			dir := t.TempDir()
 			out := filepath.Join(dir, "out")

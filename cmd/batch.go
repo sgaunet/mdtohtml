@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"errors"
 	"fmt"
 	"io"
 
@@ -15,11 +14,9 @@ var (
 	patterns  []string
 	recursive bool
 	dryRun    bool
-	progress  int
+	progress  bool
 	quiet     bool
 )
-
-var errProgressInterval = errors.New("--progress requires a positive interval")
 
 var batchCmd = &cobra.Command{
 	Use:   "batch [input-dir]",
@@ -43,8 +40,7 @@ func init() {
 		`File pattern to match (default "*.md"); repeat to match any pattern. A "/" selects relative paths`)
 	batchCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Process directories recursively")
 	batchCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Preview input and output paths without writing files")
-	batchCmd.Flags().IntVar(&progress, "progress", 0, "Report every N successful conversions (default 10)")
-	batchCmd.Flags().Lookup("progress").NoOptDefVal = "10"
+	batchCmd.Flags().BoolVar(&progress, "progress", false, "Update a done/total count after each successful conversion")
 	batchCmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "Suppress conversion status messages")
 	batchCmd.MarkFlagsMutuallyExclusive("progress", "quiet")
 	batchCmd.Flags().BoolVar(&smartypants, "smartypants", true,
@@ -75,10 +71,6 @@ func batchCSS() (string, string, error) {
 }
 
 func batchConvert(cmd *cobra.Command, args []string) error {
-	if cmd.Flags().Changed("progress") && progress <= 0 {
-		return errProgressInterval
-	}
-
 	inputDir := args[0]
 
 	if err := validateInputDir(inputDir); err != nil {
@@ -119,7 +111,11 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 		Recursive: recursive,
 		OutputExt: extForFormat(format),
 		Status:    cmd.OutOrStdout(),
-		Progress:  progress,
+	}
+	if progress {
+		counter := newBatchProgress(processOptions.Status)
+		processOptions.OnProgress = counter.update
+		defer counter.finish()
 	}
 	if quiet {
 		processOptions.Status = io.Discard

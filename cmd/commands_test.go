@@ -35,12 +35,10 @@ func runCommand(t *testing.T, args ...string) error {
 func runCommandOutput(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 
-	preserve(t, &progress)
-	preserve(t, &quiet)
 	for _, name := range []string{"progress", "quiet"} {
 		preserve(t, &batchCmd.Flags().Lookup(name).Changed)
 	}
-	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive, &dryRun} {
+	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive, &dryRun, &progress, &quiet} {
 		preserve(t, p)
 	}
 	preserve(t, &patterns)

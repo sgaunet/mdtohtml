@@ -195,12 +195,14 @@ func (p *FileProcessor) findFilesRecursive(dir string, patterns []string) ([]str
 // can still lead to the same file, which is only known once it is written: this
 // stops before the second conversion replaces the result of the first.
 func (p *FileProcessor) convertFiles(plan []FileInfo, options ProcessOptions) error {
-	status, every := options.logger(), options.Progress
+	status := options.logger()
 	detail := status
-	if every > 0 {
+	if options.OnProgress != nil {
 		detail = log.New(io.Discard, "", 0)
+		options.OnProgress(0, len(plan))
+	} else {
+		status.Printf("Converting %d files...", len(plan))
 	}
-	detail.Printf("Converting %d files...", len(plan))
 
 	var written fileSet
 	for i, f := range plan {
@@ -211,11 +213,11 @@ func (p *FileProcessor) convertFiles(plan []FileInfo, options ProcessOptions) er
 			return err
 		}
 		written.add(f.OutputPath, f.InputPath)
-		if done := i + 1; every > 0 && (done%every == 0 || done == len(plan)) {
-			status.Printf("Converted %d/%d files", done, len(plan))
+		if options.OnProgress != nil {
+			options.OnProgress(i+1, len(plan))
 		}
 	}
-	detail.Printf("Successfully converted %d files to '%s'", len(plan), options.OutputDir)
+	status.Printf("Successfully converted %d files to '%s'", len(plan), options.OutputDir)
 	return nil
 }
 

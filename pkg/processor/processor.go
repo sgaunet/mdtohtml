@@ -52,9 +52,10 @@ type ProcessOptions struct {
 	// io.Discard for a quiet batch. Preview output is independent of Status.
 	Status io.Writer
 
-	// Progress replaces individual file messages with a count after
-	// every N successful conversions and at the end, when positive.
-	Progress int
+	// OnProgress, when set, replaces per-file messages. It is called
+	// before the first conversion (done == 0) and after each success.
+	// The final summary still goes to Status.
+	OnProgress func(done, total int)
 }
 
 // FileInfo represents information about a file to be processed.
