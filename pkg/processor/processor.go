@@ -27,7 +27,7 @@ type ProcessOptions struct {
 	// the input directory, and with Recursive those of its subdirectories.
 	// With a separator ("sub/*.md"), it matches their path relative to the input
 	// directory. With Recursive, a "**" element matches any number of
-	// directories, including none.
+	// directories, including none. It is case-sensitive on every file system.
 	//
 	// ErrInvalidPattern is returned if it is empty, malformed, absolute or
 	// outside the input directory, or if it has a "**" element without Recursive.

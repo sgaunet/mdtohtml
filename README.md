@@ -138,6 +138,8 @@ A pattern without a `/`, such as `*.md`, matches the name of the files: those of
 input directory, and with `--recursive` those of all its subdirectories. A pattern with a `/`, such
 as `guides/*.md`, matches the path relative to the input directory. With `--recursive`, `**` matches
 any number of directories, including none: `guides/**/*.md` selects every `.md` file below `guides`.
+Patterns are case-sensitive on every system, including macOS and Windows: `readme.md` does not match
+`README.md`.
 The batch stops with an error if the pattern is empty, malformed, absolute or outside the input
 directory (`../*.md`), or if it uses `**` as a directory without `--recursive`. Quote the pattern, so
 that the shell does not expand it.
