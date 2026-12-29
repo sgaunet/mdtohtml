@@ -57,6 +57,18 @@ testcases:
         assertions:
           - result.code ShouldEqual 0
 
+  - name: repeated patterns select the files matching any of them
+    steps:
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/invalid --pattern "*.md" --pattern "*.txt" --out-dir {{.out}}/multi'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "Successfully converted 2 files"
+      - type: exec
+        script: 'test -f {{.out}}/multi/empty.html && test -f {{.out}}/multi/notmarkdown.html'
+        assertions:
+          - result.code ShouldEqual 0
+
   - name: pattern with a directory selects the same files in both modes
     steps:
       - type: exec
