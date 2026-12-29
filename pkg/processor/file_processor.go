@@ -115,19 +115,36 @@ func (p *FileProcessor) findFiles(dir string, patterns []string, recursive bool)
 		return slices.DeleteFunc(files, isDirectory), err
 	}
 	var files []string
-	root := escapeGlob(dir)
 	for _, pattern := range patterns {
-		matches, err := filepath.Glob(filepath.Join(root, pattern))
-		if err != nil {
-			return nil, fmt.Errorf("error finding files with pattern '%s': %w", pattern, err)
-		}
-		files = append(files, matches...)
+		files = append(files, matchEntries(dir, splitPath(filepath.Clean(pattern)))...)
 	}
 	if len(patterns) > 1 {
 		slices.Sort(files)
 		files = slices.Compact(files)
 	}
 	return slices.DeleteFunc(files, isDirectory), nil
+}
+
+// matchEntries returns the paths below dir matching the elements of a pattern
+// accepted by validatePattern. Unlike [filepath.Glob], it compares every element
+// with the names in the directory, even without wildcards: a case-insensitive
+// file system would otherwise find "README.md" as "readme.md" too.
+// It ignores directories that cannot be read, like Glob.
+func matchEntries(dir string, pattern []string) []string {
+	entries, _ := os.ReadDir(dir)
+	var paths []string
+	for _, entry := range entries {
+		if matched, err := filepath.Match(pattern[0], entry.Name()); err != nil || !matched {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		if len(pattern) == 1 {
+			paths = append(paths, path)
+		} else {
+			paths = append(paths, matchEntries(path, pattern[1:])...)
+		}
+	}
+	return paths
 }
 
 // isDirectory reports whether path is a directory or a link to one. It is false

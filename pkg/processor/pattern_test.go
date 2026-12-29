@@ -73,6 +73,48 @@ func TestProcessDirectory_Patterns(t *testing.T) {
 	}
 }
 
+// TestProcessDirectory_PatternCase checks that patterns are case-sensitive, even
+// if the file system is not: a file must not be selected under two names.
+func TestProcessDirectory_PatternCase(t *testing.T) {
+	inputs := []string{"README.md", "sub/c.md"}
+
+	tests := []struct {
+		name      string
+		patterns  []string
+		flat      []string
+		recursive []string
+	}{
+		{
+			name:      "wildcard and other case",
+			patterns:  []string{"*.md", "readme.md"},
+			flat:      []string{"README.html"},
+			recursive: []string{"README.html", "sub/c.html"},
+		},
+		{name: "other case", patterns: []string{"readme.md"}},
+		{
+			name:      "exact case",
+			patterns:  []string{"README.md"},
+			flat:      []string{"README.html"},
+			recursive: []string{"README.html"},
+		},
+		{
+			name:      "directory in both cases",
+			patterns:  []string{"sub/*.md", "SUB/*.md"},
+			flat:      []string{"sub/c.html"},
+			recursive: []string{"sub/c.html"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run("flat "+tt.name, func(t *testing.T) {
+			assertSelects(t, inputs, processor.ProcessOptions{Patterns: tt.patterns}, tt.flat)
+		})
+		t.Run("recursive "+tt.name, func(t *testing.T) {
+			assertSelects(t, inputs, processor.ProcessOptions{Patterns: tt.patterns, Recursive: true}, tt.recursive)
+		})
+	}
+}
+
 func assertSelects(t *testing.T, inputs []string, opts processor.ProcessOptions, want []string) {
 	t.Helper()
 	input := t.TempDir()

@@ -71,13 +71,3 @@ func matchPath(pattern, path []string) bool {
 	matched, err := filepath.Match(pattern[0], path[0])
 	return err == nil && matched && matchPath(pattern[1:], path[1:])
 }
-
-// escapeGlob returns a pattern for [filepath.Glob] that only matches path
-// itself. It uses character classes because Windows has no escape character:
-// the backslash is a separator there.
-func escapeGlob(path string) string {
-	if filepath.Separator != '\\' {
-		path = strings.ReplaceAll(path, `\`, `\\`)
-	}
-	return strings.NewReplacer("*", "[*]", "?", "[?]", "[", "[[]").Replace(path)
-}

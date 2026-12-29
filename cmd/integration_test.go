@@ -402,6 +402,12 @@ func TestBatchFlagCombinations(t *testing.T) {
 			files: []string{"other.html", "top.html"},
 		},
 		{
+			name:  "patterns differing by case",
+			flags: []string{"-p", "*.md", "-p", "TOP.md"},
+			want:  []string{smartText, defaultCSS},
+			files: []string{"top.html"},
+		},
+		{
 			name:  "recursive name and path patterns",
 			flags: []string{"-r", "-p", "*.markdown", "-p", "sub/**/*.m*"},
 			want:  []string{smartText, defaultCSS},

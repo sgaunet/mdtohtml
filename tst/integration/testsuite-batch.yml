@@ -69,6 +69,28 @@ testcases:
         assertions:
           - result.code ShouldEqual 0
 
+  - name: patterns are case-sensitive on every file system
+    steps:
+      - type: exec
+        script: 'mkdir -p {{.out}}/case-in && cp {{.fix}}/simple/headings.md {{.out}}/case-in/README.md'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: '{{.bin}} batch {{.out}}/case-in --pattern "*.md" --pattern "readme.md" --out-dir {{.out}}/case --dry-run'
+        assertions:
+          - result.code ShouldEqual 0
+          - 'result.systemout ShouldContainSubstring "Dry run: 1 matched"'
+      - type: exec
+        script: '{{.bin}} batch {{.out}}/case-in --pattern "*.md" --pattern "readme.md" --out-dir {{.out}}/case'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "Successfully converted 1 files"
+      - type: exec
+        script: 'ls {{.out}}/case'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldEqual "README.html"
+
   - name: pattern with a directory selects the same files in both modes
     steps:
       - type: exec
