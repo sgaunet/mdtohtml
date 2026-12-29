@@ -102,6 +102,9 @@ mdtohtml batch ./docs --out-dir ./html
 # Use custom file pattern
 mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
 
+# Include both extensions in one batch
+mdtohtml batch ./docs -p "*.md" -p "*.markdown" --out-dir ./public
+
 # Process directories recursively
 mdtohtml batch ./docs --recursive --out-dir ./output
 
@@ -117,7 +120,7 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 
 **Options:**
 - `-o, --out-dir` (default: ".") - Output directory for HTML files
-- `-p, --pattern` (default: "*.md") - File pattern to match, see "Patterns" below
+- `-p, --pattern` (default: "*.md") - File pattern to match. Repeat to include more patterns.
 - `-r, --recursive` - Process directories recursively
 - `--dry-run` - List the matching inputs and their output paths without creating directories,
   converting files, or loading local or remote CSS. It stops with an
@@ -127,7 +130,11 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
   can be created and written to.
 - Plus all [typography options](#convert-command-default) from convert command
 
-**Patterns:** A pattern without a `/`, such as `*.md`, matches the name of the files: those of the
+**Patterns:** Specify `--pattern` once per pattern. The default `*.md` applies only when you
+omit the flag. Files matching more than one pattern are converted once, and name collisions
+are checked across the entire batch. Commas in a pattern are literal.
+
+A pattern without a `/`, such as `*.md`, matches the name of the files: those of the
 input directory, and with `--recursive` those of all its subdirectories. A pattern with a `/`, such
 as `guides/*.md`, matches the path relative to the input directory. With `--recursive`, `**` matches
 any number of directories, including none: `guides/**/*.md` selects every `.md` file below `guides`.

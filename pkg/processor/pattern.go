@@ -9,6 +9,21 @@ import (
 // anyDirs is the pattern element that matches any number of directories.
 const anyDirs = "**"
 
+// validatedPatterns resolves the single-pattern fallback and checks the whole
+// batch before any output directory is created.
+func (o ProcessOptions) validatedPatterns() ([]string, error) {
+	patterns := o.Patterns
+	if len(patterns) == 0 {
+		patterns = []string{o.Pattern}
+	}
+	for _, pattern := range patterns {
+		if err := validatePattern(pattern, o.Recursive); err != nil {
+			return nil, err
+		}
+	}
+	return patterns, nil
+}
+
 // validatePattern checks a pattern before it is used. It returns
 // [ErrInvalidPattern] for a pattern that cannot match any file of the input
 // directory, instead of letting the batch find nothing.

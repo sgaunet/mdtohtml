@@ -33,6 +33,10 @@ type ProcessOptions struct {
 	// outside the input directory, or if it has a "**" element without Recursive.
 	Pattern string
 
+	// Patterns, when non-empty, replaces Pattern. Each pattern follows the
+	// same rules. A file matching several patterns is processed only once.
+	Patterns []string
+
 	// Recursive determines if subdirectories should be processed
 	Recursive bool
 
