@@ -38,8 +38,9 @@ func runCommandOutput(t *testing.T, args ...string) (string, error) {
 	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive, &dryRun} {
 		preserve(t, p)
 	}
+	preserve(t, &patterns)
 	for _, p := range []*string{
-		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir, &pattern,
+		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir,
 	} {
 		preserve(t, p)
 	}
@@ -301,6 +302,12 @@ func TestBatchCommandErrors(t *testing.T) {
 			args:    []string{"--format", "pdf", "--margin", "wide", docs},
 			wantErr: pdf.ErrInvalidMargin,
 			wantMsg: "invalid PDF options",
+		},
+		{
+			name:    "invalid pattern before a valid one",
+			args:    []string{"-p", "[", "--pattern", "*.md", docs},
+			wantErr: processor.ErrInvalidPattern,
+			wantMsg: "[",
 		},
 		{
 			name:    "malformed pattern",
