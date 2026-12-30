@@ -9,6 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/sgaunet/mdtohtml/pkg/converter"
+	"github.com/sgaunet/mdtohtml/pkg/htmldoc"
 )
 
 // cssFetchTimeout limits the whole download of --css-url, body included.
@@ -33,6 +36,10 @@ var (
 	errConflictingCSS = errors.New("--no-css cannot be combined with --css-file or --css-url")
 	// errBothCSSSourcesProvided is returned when both --css-file and --css-url are set.
 	errBothCSSSourcesProvided = errors.New("--css-file and --css-url are mutually exclusive")
+	// errTemplateNotFound is returned when the specified template does not exist.
+	errTemplateNotFound = errors.New("template file not found")
+	// errTemplateWithoutCSS is returned when a CSS flag would have no effect.
+	errTemplateWithoutCSS = errors.New("the CSS flags need a template with {{.CSS}}")
 	// errUnknownFormat is returned when --format is set to an unrecognised value.
 	errUnknownFormat = errors.New("unknown --format value (expected html or pdf)")
 )
@@ -112,6 +119,33 @@ func readCSSFile(path string) (string, error) {
 		return "", fmt.Errorf("cannot read CSS file: %w", err)
 	}
 	return string(data), nil
+}
+
+// readTemplateFile reads and checks an HTML template.
+func readTemplateFile(path string) (*htmldoc.CustomTemplate, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%w: %s", errTemplateNotFound, path)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cannot read template file: %w", err)
+	}
+	tmpl, err := htmldoc.ParseTemplate(filepath.Base(path), string(data))
+	if err != nil {
+		return nil, fmt.Errorf("cannot use template file '%s': %w", path, err)
+	}
+	return tmpl, nil
+}
+
+// checkTemplateOutput returns an error if the output would overwrite the template.
+func checkTemplateOutput(templatePath, outputPath string) error {
+	if templatePath == "" {
+		return nil
+	}
+	if err := converter.CheckOutputPath(templatePath, outputPath); err != nil {
+		return fmt.Errorf("the output would overwrite the template: %w", err)
+	}
+	return nil
 }
 
 // fetchCSSURL fetches CSS content from a URL.

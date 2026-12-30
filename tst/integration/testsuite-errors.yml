@@ -102,6 +102,47 @@ testcases:
           - result.systemerr ShouldContainSubstring "cannot read CSS file"
           - result.systemerr ShouldNotContainSubstring "not found"
 
+  - name: missing --template path is rejected
+    steps:
+      - type: exec
+        script: '{{.bin}} --template={{.out}}/missing.html {{.fix}}/simple/headings.md {{.out}}/x.html'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "template file not found"
+
+  - name: an invalid --template is rejected and writes nothing
+    steps:
+      - type: exec
+        script: '{{.bin}} --template={{.fix}}/template/invalid.html {{.fix}}/simple/headings.md {{.out}}/invalid.html'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "invalid HTML template"
+          - result.systemerr ShouldContainSubstring "Author"
+      - type: exec
+        script: 'test ! -e {{.out}}/invalid.html'
+        assertions:
+          - result.code ShouldEqual 0
+
+  - name: a CSS flag with a --template that has no place for it is rejected
+    steps:
+      - type: exec
+        script: '{{.bin}} --template={{.fix}}/template/plain.html --css-file={{.fix}}/css/custom.css {{.fix}}/simple/headings.md {{.out}}/x.html'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "the CSS flags need a template"
+
+  - name: the --template is not overwritten by the output
+    steps:
+      - type: exec
+        script: 'cp {{.fix}}/template/page.html {{.out}}/page.html && {{.bin}} --template={{.out}}/page.html {{.fix}}/simple/headings.md {{.out}}/page.html'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "the output would overwrite the template"
+      - type: exec
+        script: 'cmp {{.fix}}/template/page.html {{.out}}/page.html'
+        assertions:
+          - result.code ShouldEqual 0
+
   - name: unsupported scheme in --css-url is rejected
     steps:
       - type: exec

@@ -13,6 +13,7 @@ var (
 	// ErrPathTraversal is returned when an output path escapes the output directory.
 	ErrPathTraversal = errors.New("path traversal detected")
 	// ErrOutputCollision is returned when converting a file would overwrite
-	// another input of the same batch, or the result of another conversion.
+	// another input of the same batch, the result of another conversion or a
+	// protected file.
 	ErrOutputCollision = errors.New("output collision")
 )

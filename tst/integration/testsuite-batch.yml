@@ -246,6 +246,35 @@ testcases:
         assertions:
           - result.code ShouldEqual 0
 
+  - name: --template applies to every file
+    steps:
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --recursive --concurrency 2 --template {{.fix}}/template/page.html --out-dir {{.out}}/page'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "Successfully converted 3 files"
+      - type: exec
+        script: 'grep -rl "<header>Custom header</header>" {{.out}}/page | wc -l | tr -d " "'
+        assertions:
+          - result.systemout ShouldEqual "3"
+
+  - name: the --template is not overwritten by a batch, nor in a dry run
+    steps:
+      - type: exec
+        script: 'mkdir -p {{.out}}/own && cp {{.fix}}/template/page.html {{.out}}/own/top.html && {{.bin}} batch {{.fix}}/nested --template {{.out}}/own/top.html --out-dir {{.out}}/own'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "would overwrite"
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --template {{.out}}/own/top.html --out-dir {{.out}}/own --dry-run'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "would overwrite"
+      - type: exec
+        script: 'cmp {{.fix}}/template/page.html {{.out}}/own/top.html'
+        assertions:
+          - result.code ShouldEqual 0
+
   - name: root directory is accepted as out-dir
     steps:
       - type: exec

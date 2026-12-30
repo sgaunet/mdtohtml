@@ -8,7 +8,7 @@ import (
 
 // planConversions returns the output path of every file. It fails with
 // [ErrOutputCollision] if two files have the same output path, or if an output
-// would overwrite another file of the batch.
+// would overwrite another file of the batch or a protected file.
 //
 // A file that would be written onto itself is not reported here: the converter
 // does it, see [converter.CheckOutputPath].
@@ -37,13 +37,31 @@ func planConversions(files []string, inputDir string, options ProcessOptions) ([
 		plan = append(plan, FileInfo{InputPath: file, OutputPath: output})
 	}
 
+	if err := checkOverwrites(plan, inputs, options.Protected); err != nil {
+		return nil, err
+	}
+	return plan, nil
+}
+
+// checkOverwrites returns an error if an output of the plan would overwrite
+// another input, or one of the protected files.
+func checkOverwrites(plan []FileInfo, inputs fileSet, protectedPaths []string) error {
+	var protected fileSet
+	for _, path := range protectedPaths {
+		protected.add(path, path)
+	}
+
 	for _, f := range plan {
+		if other, found := protected.find(f.OutputPath); found {
+			return fmt.Errorf("%w: converting '%s' to '%s' would overwrite '%s'",
+				ErrOutputCollision, f.InputPath, f.OutputPath, other)
+		}
 		if other, found := inputs.find(f.OutputPath); found && other != f.InputPath {
-			return nil, fmt.Errorf("%w: converting '%s' to '%s' would overwrite the input '%s'",
+			return fmt.Errorf("%w: converting '%s' to '%s' would overwrite the input '%s'",
 				ErrOutputCollision, f.InputPath, f.OutputPath, other)
 		}
 	}
-	return plan, nil
+	return nil
 }
 
 func sharedOutputError(input1, input2, output string) error {

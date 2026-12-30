@@ -17,6 +17,7 @@ A powerful command-line tool to convert Markdown files to HTML with GitHub-style
 - **Validation** - Find what will not render as intended (unclosed code fences, broken references, missing images...), as text or JSON
 - **Shell completion** - Auto-completion for bash and zsh
 - **GitHub-style CSS** - Beautiful GitHub-inspired styling
+- **Custom pages** - Use your own CSS or HTML template
 - **Smart typography** - Optional smart quotes, dashes, and fractions
 
 ## Quick Start
@@ -50,8 +51,8 @@ mdtohtml convert input.md output.html
 mdtohtml input.md output.html --smartypants=false --latexdashes=false
 ```
 
-An existing output file is overwritten, but never the source: if the input and the output are
-the same file, the command fails and leaves it unchanged.
+An existing output file is overwritten, but never the source or the `--template`: if one of them and
+the output are the same file, the command fails and leaves it unchanged.
 
 **Typography options** (apply to all commands unless noted):
 
@@ -68,6 +69,49 @@ are left as they are. To keep a single fraction as typed, escape its slash: `1\/
 **Document title**: the `<title>`, or the title of the PDF, is the text of the first level-1 heading
 (`# Title`, or a line underlined with `=`), without its formatting. Headings inside a quote or a list
 do not count. Without such a heading, the title is empty.
+
+### CSS and Page Template
+
+These options change the look of the page. They apply to the convert and batch commands, for HTML and PDF:
+
+| Flag | Effect |
+|------|--------|
+| `--css-file` | Use a CSS file instead of the default GitHub CSS |
+| `--css-url` | Same, from a URL. Cannot be combined with `--css-file` |
+| `--additional-css` | Add a CSS file after the default CSS, or after the one of `--css-file` or `--css-url` |
+| `--no-css` | Add no CSS. Cannot be combined with `--css-file` or `--css-url`, and ignores `--additional-css` |
+| `--template` | Use an HTML template instead of the default page |
+
+```bash
+mdtohtml --template page.html input.md output.html
+mdtohtml batch ./docs --out-dir ./html --template page.html --additional-css brand.css
+```
+
+The template is an HTML file with the syntax of the Go package [html/template](https://pkg.go.dev/html/template):
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{or .Title "Untitled"}}</title>
+  <style>{{.CSS}}</style>
+</head>
+<body>
+  <header>My project</header>
+  <main>{{.Content}}</main>
+</body>
+</html>
+```
+
+- `{{.Content}}` is the converted Markdown. It is required.
+- `{{.Title}}` is the document title. It is plain text, escaped for the place where you use it.
+- `{{.CSS}}` is the CSS selected by the other options, and is empty with `--no-css`. A template without it gets no
+  CSS, not even the default one. The command then fails if you set `--css-file`, `--css-url` or `--additional-css`.
+
+A template with an error, such as an unknown variable, stops the command before it writes anything. The
+comments of the template are not kept in the output. Relative images of the template do not start from its
+directory, but from that of the output, or from that of the Markdown file for a PDF.
 
 ### PDF Output
 
@@ -139,12 +183,13 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 - `-q, --quiet` - Suppress conversion messages. Errors and `--dry-run` output remain visible.
   This flag is mutually exclusive with `--progress`.
 - `--dry-run` - List the matching inputs and their output paths without creating directories,
-  converting files, or loading local or remote CSS. It stops with an
+  converting files, or loading the template and the local or remote CSS. It stops with an
   error in the "Same input and output" and "Name collisions" cases described below, except for
   outputs that only turn out to be the same file during the conversion. It does not check that
-  the input files are readable, that the CSS files or URLs exist, or that the output directory
+  the input files are readable, that the template, CSS files or URLs exist, or that the output directory
   can be created and written to.
-- Plus all [typography options](#convert-command-default) from convert command
+- Plus all [typography](#convert-command-default) and [CSS and template](#css-and-page-template) options
+  from convert command
 
 **Output names** use the input filename by default. Use `{name}` for the input filename
 without its last extension, `{dir}` for the name of its parent directory and `{date}` for
@@ -189,9 +234,9 @@ For example, `--pattern "*.html"` with `--out-dir` set to the input directory.
 
 **Name collisions:** The batch stops with an error if two files would be written to the same output,
 such as `foo.md` and `foo.markdown` with `--pattern "*.m*"`, or if an output would overwrite another
-file of the batch. This is checked before converting anything. Only outputs that turn out to be the
-same file on disk (`Foo.html` and `foo.html` on a case-insensitive file system, or linked files) are
-detected during the conversion: the files already converted are kept.
+file of the batch or the `--template`. This is checked before converting anything. Only outputs that
+turn out to be the same file on disk (`Foo.html` and `foo.html` on a case-insensitive file system, or
+linked files) are detected during the conversion: the files already converted are kept.
 
 ### Validate Command
 
@@ -350,6 +395,18 @@ func main() {
 
 Implement the `heading.TitleExtractor` or `htmldoc.HTMLTemplate` interfaces to replace the defaults with your own logic.
 The title is plain text: the extractor returns it without markup, and the template escapes it.
+
+To only change the page, set the `Template` option. It has the syntax of [`--template`](#css-and-page-template):
+
+```go
+tmpl, err := htmldoc.ParseTemplate("page.html", "<title>{{.Title}}</title><main>{{.Content}}</main>")
+if err != nil {
+	log.Fatal(err)
+}
+opts := converter.DefaultOptions()
+opts.Template = tmpl
+conv := converter.NewCompleteConverter(opts)
+```
 
 The `validator` package finds the problems reported by the `validate` command:
 

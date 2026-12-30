@@ -17,6 +17,7 @@ var (
 	cssURL            string
 	additionalCSSFile string
 	noCSS             bool
+	templateFile      string
 	outputFormat      string // "", "html", "pdf"; empty = auto-detect from extension
 	pageSize          string // PDF page size, e.g. "A4", "Letter"
 	marginFlag        string // PDF margin, e.g. "1.25in", "90", "2.5cm"
@@ -41,7 +42,8 @@ It supports GitHub Flavored Markdown, definition lists, footnotes, and typograph
 	PersistentPreRun: func(cmd *cobra.Command, _ []string) { cmd.SilenceUsage = true },
 	RunE:             convert,
 	Example: `  mdtohtml README.md README.html
-  mdtohtml --smartypants=false input.md output.html`,
+  mdtohtml --smartypants=false input.md output.html
+  mdtohtml --template page.html input.md output.html`,
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
@@ -64,6 +66,8 @@ func init() {
 	rootCmd.Flags().StringVar(&cssURL, "css-url", "", "URL to fetch CSS from instead of the default GitHub CSS")
 	rootCmd.Flags().StringVar(&additionalCSSFile, "additional-css", "", "Path to a CSS file to append to the default CSS")
 	rootCmd.Flags().BoolVar(&noCSS, "no-css", false, "Disable CSS injection entirely")
+	rootCmd.Flags().StringVar(&templateFile, "template", "",
+		"Path to an HTML template to use instead of the default page, with {{.Title}}, {{.Content}} and {{.CSS}}")
 	rootCmd.Flags().StringVar(&outputFormat, "format", "",
 		`Output format: "html" or "pdf" (default: auto-detect from output file extension)`)
 	rootCmd.Flags().StringVar(&pageSize, "page-size", "A4",
@@ -83,23 +87,22 @@ func convert(_ *cobra.Command, args []string) error {
 		return err
 	}
 
-	source, additional, err := resolveCSSOptions(
-		cssFile, cssURL, additionalCSSFile, noCSS,
-	)
+	if err := checkTemplateOutput(templateFile, outputFilePath); err != nil {
+		return err
+	}
+
+	page, err := resolvePageOptions()
 	if err != nil {
 		return err
 	}
 
-	css := cssOptions{
-		source: source, additional: additional, noCSS: noCSS,
-	}
 	format, err := resolveFormat(outputFormat, outputFilePath)
 	if err != nil {
 		return err
 	}
 	return runConversion(
 		inputFilePath, outputFilePath,
-		smartypants, latexdashes, fractions, safeMode, css,
+		smartypants, latexdashes, fractions, safeMode, page,
 		format, pageSize, marginFlag,
 	)
 }

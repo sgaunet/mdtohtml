@@ -68,6 +68,8 @@ func init() {
 	batchCmd.Flags().StringVar(&cssURL, "css-url", "", "URL to fetch CSS from instead of the default GitHub CSS")
 	batchCmd.Flags().StringVar(&additionalCSSFile, "additional-css", "", "Path to a CSS file to append to the default CSS")
 	batchCmd.Flags().BoolVar(&noCSS, "no-css", false, "Disable CSS injection entirely")
+	batchCmd.Flags().StringVar(&templateFile, "template", "",
+		"Path to an HTML template to use instead of the default page, with {{.Title}}, {{.Content}} and {{.CSS}}")
 	batchCmd.Flags().StringVar(&outputFormat, "format", formatHTML,
 		`Output format: "html" or "pdf"`)
 	batchCmd.Flags().StringVar(&pageSize, "page-size", "A4",
@@ -76,12 +78,12 @@ func init() {
 		`PDF page margin (units: pt, in, cm, mm; bare numbers = pt)`)
 }
 
-func batchCSS() (string, string, error) {
+func batchPageOptions() (pageOptions, error) {
 	if dryRun {
 		// Check flag conflicts without opening files or fetching remote CSS.
-		return "", "", validateCSSFlags(cssFile, cssURL, noCSS)
+		return pageOptions{}, validateCSSFlags(cssFile, cssURL, noCSS)
 	}
-	return resolveCSSOptions(cssFile, cssURL, additionalCSSFile, noCSS)
+	return resolvePageOptions()
 }
 
 func batchConvert(cmd *cobra.Command, args []string) error {
@@ -91,7 +93,7 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	source, additional, err := batchCSS()
+	page, err := batchPageOptions()
 	if err != nil {
 		return err
 	}
@@ -102,9 +104,10 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 		LaTeXDashes:      latexdashes,
 		Fractions:        fractions,
 		SafeMode:         safeMode,
-		CSSSource:        source,
-		AdditionalCSS:    additional,
-		NoCSS:            noCSS,
+		CSSSource:        page.cssSource,
+		AdditionalCSS:    page.additionalCSS,
+		NoCSS:            page.noCSS,
+		Template:         page.template,
 	}
 
 	format, err := resolveFormat(outputFormat, "")
@@ -127,6 +130,7 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 		Recursive:      recursive,
 		OutputExt:      extForFormat(format),
 		Status:         cmd.OutOrStdout(),
+		Protected:      []string{templateFile}, // ignored if empty
 	}
 	if progress {
 		counter := newBatchProgress(processOptions.Status)

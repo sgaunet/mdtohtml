@@ -14,11 +14,15 @@ type CompleteConverter struct {
 	titleExtractor    heading.TitleExtractor
 	htmlTemplate      htmldoc.HTMLTemplate
 	noCSS             bool
+
+	// customTemplate, if set, replaces htmlTemplate. It gets the stylesheet in css.
+	customTemplate *htmldoc.CustomTemplate
+	css            string
 }
 
 // NewCompleteConverter creates a new complete converter with all components.
 func NewCompleteConverter(opts Options) *CompleteConverter {
-	var tmpl htmldoc.HTMLTemplate
+	var tmpl *htmldoc.GitHubTemplate
 	switch {
 	case opts.CSSSource != "" && opts.AdditionalCSS != "":
 		tmpl = htmldoc.NewGitHubTemplateWithCSS(opts.CSSSource + "\n" + opts.AdditionalCSS)
@@ -30,6 +34,11 @@ func NewCompleteConverter(opts Options) *CompleteConverter {
 		tmpl = htmldoc.NewGitHubTemplate()
 	}
 
+	css := tmpl.CSS()
+	if opts.NoCSS {
+		css = ""
+	}
+
 	goldmarkConverter := NewGoldmarkConverter(opts)
 	return &CompleteConverter{
 		goldmarkConverter: goldmarkConverter,
@@ -37,6 +46,8 @@ func NewCompleteConverter(opts Options) *CompleteConverter {
 		titleExtractor: heading.NewMarkdownTitleExtractorWithParser(goldmarkConverter.Parser()),
 		htmlTemplate:   tmpl,
 		noCSS:          opts.NoCSS,
+		customTemplate: opts.Template,
+		css:            css,
 	}
 }
 
@@ -71,6 +82,14 @@ func (c *CompleteConverter) Convert(input []byte) ([]byte, error) {
 
 	// Extract title
 	title := c.titleExtractor.ExtractTitle(input)
+
+	if c.customTemplate != nil {
+		page, err := c.customTemplate.Render(string(htmlContent), title, c.css)
+		if err != nil {
+			return nil, fmt.Errorf("error creating the page: %w", err)
+		}
+		return []byte(page), nil
+	}
 
 	// Wrap in HTML document
 	html := c.htmlTemplate.Wrap(string(htmlContent), title)

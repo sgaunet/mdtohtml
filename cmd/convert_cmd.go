@@ -12,7 +12,8 @@ This is the default behavior when no subcommand is specified.`,
 	Args: cobra.ExactArgs(2), //nolint:mnd // requires exactly 2 args: input and output
 	RunE: convert,
 	Example: `  mdtohtml convert README.md README.html
-  mdtohtml convert --smartypants=false input.md output.html`,
+  mdtohtml convert --smartypants=false input.md output.html
+  mdtohtml convert --template page.html input.md output.html`,
 }
 
 func init() {
@@ -31,6 +32,8 @@ func init() {
 	convertCmd.Flags().StringVar(&additionalCSSFile, "additional-css", "",
 		"Path to a CSS file to append to the default CSS")
 	convertCmd.Flags().BoolVar(&noCSS, "no-css", false, "Disable CSS injection entirely")
+	convertCmd.Flags().StringVar(&templateFile, "template", "",
+		"Path to an HTML template to use instead of the default page, with {{.Title}}, {{.Content}} and {{.CSS}}")
 	convertCmd.Flags().StringVar(&outputFormat, "format", "",
 		`Output format: "html" or "pdf" (default: auto-detect from output file extension)`)
 	convertCmd.Flags().StringVar(&pageSize, "page-size", "A4",

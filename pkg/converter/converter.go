@@ -1,6 +1,8 @@
 // Package converter provides interfaces and implementations for converting markdown to HTML
 package converter
 
+import "github.com/sgaunet/mdtohtml/pkg/htmldoc"
+
 // Converter defines the interface for markdown to HTML conversion.
 type Converter interface {
 	// Convert transforms markdown content to HTML
@@ -46,6 +48,11 @@ type Options struct {
 
 	// NoCSS skips CSS injection entirely.
 	NoCSS bool
+
+	// Template replaces the default page, see [htmldoc.ParseTemplate]. The CSS
+	// goes where the template uses it: nowhere if it does not, and it is empty
+	// with NoCSS.
+	Template *htmldoc.CustomTemplate
 }
 
 // DefaultOptions returns the default converter options.
