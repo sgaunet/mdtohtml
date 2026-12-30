@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 	"github.com/sgaunet/mdtohtml/pkg/htmldoc"
@@ -40,6 +41,7 @@ func resolvePageOptions() (pageOptions, error) {
 }
 
 func runConversion(
+	stderr io.Writer,
 	inputFilePath, outputFilePath string,
 	smartypants, latexdashes, fractions, safeMode bool,
 	page pageOptions,
@@ -56,10 +58,12 @@ func runConversion(
 		Template:         page.template,
 	}
 
-	conv, err := buildConverter(options, format, pageSize, margin)
+	var missing missingImages
+	conv, err := buildConverter(options, format, pageSize, margin, &missing)
 	if err != nil {
 		return err
 	}
+	defer missing.report(stderr)
 
 	if err := conv.ConvertFile(inputFilePath, outputFilePath); err != nil {
 		return fmt.Errorf("conversion failed: %w", err)
@@ -68,8 +72,11 @@ func runConversion(
 }
 
 // buildConverter returns a converter.Converter implementation for the given
-// output format. PDF wraps the HTML pipeline; HTML uses it directly.
-func buildConverter(options converter.Options, format, pageSize, margin string) (converter.Converter, error) {
+// output format. PDF wraps the HTML pipeline; HTML uses it directly. The images
+// that cannot be in a PDF are added to missing.
+func buildConverter(
+	options converter.Options, format, pageSize, margin string, missing *missingImages,
+) (converter.Converter, error) {
 	if format == formatPDF {
 		m, err := pdf.ParseMargin(margin)
 		if err != nil {
@@ -78,6 +85,8 @@ func buildConverter(options converter.Options, format, pageSize, margin string) 
 		pdfConv, err := pdf.New(options, pdf.Options{
 			PageSize: pageSize,
 			Margins:  pdf.Margins{Top: m, Right: m, Bottom: m, Left: m},
+
+			OnMissingImage: missing.add,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("invalid PDF options: %w", err)

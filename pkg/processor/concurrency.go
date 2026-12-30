@@ -3,15 +3,15 @@ package processor
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 )
 
-// PDF needs the input directory to resolve relative image paths.
-type directoryConverter interface {
-	ConvertInDir(input []byte, dir string) ([]byte, error)
+// PDF needs the input path to resolve relative image paths, and to report the
+// images that are missing.
+type inputConverter interface {
+	ConvertInput(input []byte, inputPath string) ([]byte, error)
 }
 
 type renderedFile struct {
@@ -25,8 +25,8 @@ func (p *FileProcessor) render(path string) renderedFile {
 		return renderedFile{err: fmt.Errorf("reading file '%s': %w", path, err)}
 	}
 	var data []byte
-	if c, ok := p.converter.(directoryConverter); ok {
-		data, err = c.ConvertInDir(input, filepath.Dir(path))
+	if c, ok := p.converter.(inputConverter); ok {
+		data, err = c.ConvertInput(input, path)
 	} else {
 		data, err = p.converter.Convert(input)
 	}

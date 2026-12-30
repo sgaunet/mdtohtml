@@ -5,9 +5,11 @@ package pdf
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	folio "github.com/carlos7ags/folio/document"
 	folioHTML "github.com/carlos7ags/folio/html"
@@ -42,6 +44,8 @@ type Converter struct {
 	htmlConv *converter.CompleteConverter
 	pageSize folio.PageSize
 	margins  layout.Margins
+
+	onMissingImage func(inputPath, src string, err error)
 }
 
 // New builds a PDF converter from the same options the HTML pipeline uses,
@@ -65,27 +69,30 @@ func New(opts converter.Options, pdfOpts Options) (*Converter, error) {
 			Bottom: pdfOpts.Margins.Bottom,
 			Left:   pdfOpts.Margins.Left,
 		},
+		onMissingImage: pdfOpts.OnMissingImage,
 	}, nil
 }
 
 // Convert renders Markdown to PDF bytes. Relative image references will not
-// resolve from this entry point because no input directory is known; use
-// ConvertFile when assets need to load from disk.
+// resolve from this entry point because no input file is known; use
+// ConvertFile or ConvertInput when assets need to load from disk.
 func (c *Converter) Convert(input []byte) ([]byte, error) {
-	return c.ConvertInDir(input, "")
+	return c.ConvertInput(input, "")
 }
 
-// ConvertInDir renders PDF bytes with relative assets resolved from dir.
+// ConvertInput renders PDF bytes from input, the content of the file inputPath.
+// It does not read this file: relative images start from its directory.
 //
-// As in HTML, the path of an image can lead out of dir ("../logo.png"). The PDF of
-// a Markdown file that you do not trust can have any image that you can read.
-func (c *Converter) ConvertInDir(input []byte, dir string) ([]byte, error) {
+// As in HTML, the path of an image can lead out of this directory ("../logo.png").
+// The PDF of a Markdown file that you do not trust can have any image that you can
+// read.
+func (c *Converter) ConvertInput(input []byte, inputPath string) ([]byte, error) {
 	htmlBytes, err := c.htmlConv.Convert(input)
 	if err != nil {
 		return nil, fmt.Errorf("markdown to HTML: %w", err)
 	}
 
-	doc, err := c.renderPDF(string(htmlBytes), dir)
+	doc, err := c.renderPDF(string(htmlBytes), inputPath)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +106,7 @@ func (c *Converter) ConvertInDir(input []byte, dir string) ([]byte, error) {
 
 // ConvertFile reads a Markdown file and writes the PDF to outputPath. The
 // input file's directory is wired into folio's BaseFS so relative image
-// references (e.g. ./img/foo.png) resolve correctly, see [Converter.ConvertInDir].
+// references (e.g. ./img/foo.png) resolve correctly, see [Converter.ConvertInput].
 func (c *Converter) ConvertFile(inputPath, outputPath string) error {
 	if err := converter.CheckOutputPath(inputPath, outputPath); err != nil {
 		return fmt.Errorf("writing PDF: %w", err)
@@ -118,7 +125,7 @@ func (c *Converter) ConvertFile(inputPath, outputPath string) error {
 		return fmt.Errorf("markdown to HTML: %w", err)
 	}
 
-	doc, err := c.renderPDF(string(htmlBytes), filepath.Dir(inputPath))
+	doc, err := c.renderPDF(string(htmlBytes), inputPath)
 	if err != nil {
 		return err
 	}
@@ -134,17 +141,19 @@ func (c *Converter) ConvertFile(inputPath, outputPath string) error {
 
 // renderPDF runs folio's HTML→PDF stage. The @page rules found in the source
 // HTML take precedence over the page size and margins of the converter. Relative
-// images start from basePath. If it is empty, they are not found, and the
-// document must inline its images.
-func (c *Converter) renderPDF(htmlStr, basePath string) (*folio.Document, error) {
-	opts := &folioHTML.Options{}
-	if basePath != "" {
-		opts.BaseFS = assetFS(basePath)
+// images start from the directory of inputPath. If it is empty, they are not found,
+// and the document must inline its images.
+func (c *Converter) renderPDF(htmlStr, inputPath string) (*folio.Document, error) {
+	// With StrictAssets, folio returns the result along with the missing assets.
+	opts := &folioHTML.Options{StrictAssets: c.onMissingImage != nil}
+	if inputPath != "" {
+		opts.BaseFS = assetFS(filepath.Dir(inputPath))
 	}
-	result, err := folioHTML.ConvertFull(prepareHTML(htmlStr, opts.BaseFS), opts)
-	if err != nil {
+	result, err := folioHTML.ConvertFull(prepareHTML(htmlStr), opts)
+	if result == nil {
 		return nil, fmt.Errorf("HTML to PDF: %w", err)
 	}
+	c.reportMissingImages(inputPath, err)
 
 	doc := folio.NewDocument(c.pageSize)
 	doc.SetMargins(c.margins)
@@ -156,6 +165,27 @@ func (c *Converter) renderPDF(htmlStr, basePath string) (*folio.Document, error)
 	}
 	doc.SetAutoBookmarks(true)
 	return doc, nil
+}
+
+// reportMissingImages calls onMissingImage for the images among the assets that
+// folio could not load, joined in err. The others are the fonts and backgrounds
+// of the CSS.
+func (c *Converter) reportMissingImages(inputPath string, err error) {
+	var failures interface{ Unwrap() []error }
+	if !errors.As(err, &failures) {
+		return
+	}
+	for _, failure := range failures.Unwrap() {
+		var asset *folioHTML.AssetError
+		if !errors.As(failure, &asset) || (asset.Category != "image" && asset.Category != "SVG image") {
+			continue
+		}
+		cause := asset.Err
+		if errors.Is(cause, folioHTML.ErrRemoteFetchDisabled) {
+			cause = ErrRemoteImage
+		}
+		c.onMissingImage(inputPath, strings.ReplaceAll(asset.Ref, encodedParent, ".."), cause)
+	}
 }
 
 // setDefaultMargins gives the margins m to the sides that no @page rule sets,

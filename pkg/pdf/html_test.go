@@ -2,8 +2,10 @@ package pdf_test
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -220,11 +222,11 @@ func TestConvert_Images(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			data, err := c.ConvertInDir([]byte(tt.markdown), dir)
+			data, err := c.ConvertInput([]byte(tt.markdown), in)
 			if err != nil {
-				t.Fatalf("ConvertInDir: %v", err)
+				t.Fatalf("ConvertInput: %v", err)
 			}
-			for method, pdf := range map[string][]byte{"ConvertFile": file, "ConvertInDir": data} {
+			for method, pdf := range map[string][]byte{"ConvertFile": file, "ConvertInput": data} {
 				page := readPages(t, pdf)[0]
 				images, err := page.ImageRefs()
 				if err != nil {
@@ -244,7 +246,7 @@ func TestConvert_Images(t *testing.T) {
 // TestConvert_MissingImageText checks that an image without a description is
 // replaced by its path, as it is in the document.
 func TestConvert_MissingImageText(t *testing.T) {
-	data, err := newConv(t).ConvertInDir([]byte("![](../missing.png)"), t.TempDir())
+	data, err := newConv(t).ConvertInput([]byte("![](../missing.png)"), filepath.Join(t.TempDir(), "in.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,4 +254,83 @@ func TestConvert_MissingImageText(t *testing.T) {
 	if text := pageText(t, readPages(t, data)[0]); !strings.Contains(text, want) {
 		t.Errorf("text = %q, want %q", text, want)
 	}
+}
+
+// TestOptions_OnMissingImage checks that the images that are not in the PDF are
+// reported as they are in the document, and that the PDF is still written.
+func TestOptions_OnMissingImage(t *testing.T) {
+	root := t.TempDir()
+	in := filepath.Join(root, "docs", "in.md")
+	writeImage(t, filepath.Join(root, "up.png"))
+	writeImage(t, filepath.Join(root, "docs", "same.png"))
+	if err := os.WriteFile(filepath.Join(root, "invalid.png"), []byte("not an image"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const markdown = "![](same.png) ![](../up.png) ![](https://example.invalid/a.png) ![](../gone.svg)\n\n" +
+		"text ![](../invalid.png)\n\n- [x] ![](img/no%20file.png)\n"
+	if err := os.WriteFile(in, []byte(markdown), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	type missing struct {
+		inputPath, src string
+		err            error
+	}
+	var got []missing
+	pdfOpts := pdf.DefaultOptions()
+	pdfOpts.OnMissingImage = func(inputPath, src string, err error) {
+		got = append(got, missing{inputPath, src, err})
+	}
+	opts := converter.DefaultOptions()
+	opts.AdditionalCSS = "@font-face { font-family: x; src: url(gone.ttf); } p { background-image: url(gone.png); }"
+	c, err := pdf.New(opts, pdfOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(t *testing.T, want []missing) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("missing images = %+v, want %d of them", got, len(want))
+		}
+		for i := range want {
+			if got[i].inputPath != want[i].inputPath || got[i].src != want[i].src {
+				t.Errorf("missing image = %+v, want %+v", got[i], want[i])
+			}
+			if got[i].err == nil || (want[i].err != nil && !errors.Is(got[i].err, want[i].err)) {
+				t.Errorf("%s: error = %v, want wrapping %v", got[i].src, got[i].err, want[i].err)
+			}
+		}
+	}
+	all := []missing{
+		{in, "https://example.invalid/a.png", pdf.ErrRemoteImage},
+		{in, "../gone.svg", fs.ErrNotExist},
+		{in, "../invalid.png", nil},
+		{in, "img/no%20file.png", fs.ErrNotExist},
+	}
+
+	t.Run("ConvertFile", func(t *testing.T) {
+		got = nil
+		out := filepath.Join(t.TempDir(), "out.pdf")
+		if err := c.ConvertFile(in, out); err != nil {
+			t.Fatalf("ConvertFile: %v", err)
+		}
+		if data, err := os.ReadFile(out); err != nil || !bytes.HasPrefix(data, []byte("%PDF-")) {
+			t.Errorf("the PDF is not written: %v", err)
+		}
+		check(t, all)
+	})
+	t.Run("ConvertInput", func(t *testing.T) {
+		got = nil
+		if _, err := c.ConvertInput([]byte(markdown), in); err != nil {
+			t.Fatalf("ConvertInput: %v", err)
+		}
+		check(t, all)
+	})
+	t.Run("Convert", func(t *testing.T) {
+		got = nil
+		if _, err := c.Convert([]byte("![](same.png)")); err != nil {
+			t.Fatalf("Convert: %v", err)
+		}
+		check(t, []missing{{"", "same.png", nil}})
+	})
 }

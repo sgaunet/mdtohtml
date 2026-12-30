@@ -59,25 +59,34 @@ func TestBatchInvalidConcurrency(t *testing.T) {
 	}
 }
 
-// TestBatchPDFImages checks that relative images are found whatever the
-// concurrency. A missing image is not an error: the PDF has its description.
-func TestBatchPDFImages(t *testing.T) {
+// writePNG creates a small image.
+func writePNG(t *testing.T, path string) {
+	t.Helper()
 	var dot bytes.Buffer
 	if err := png.Encode(&dot, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, path, dot.String())
+}
+
+// TestBatchPDFImages checks that relative images are found whatever the
+// concurrency.
+func TestBatchPDFImages(t *testing.T) {
 	for _, n := range []string{"1", "2"} {
 		t.Run("concurrency "+n, func(t *testing.T) {
 			dir, out := t.TempDir(), t.TempDir()
-			writeFile(t, filepath.Join(dir, "img", "dot.png"), dot.String())
-			for _, name := range []string{"a.md", "b.md"} {
-				writeFile(t, filepath.Join(dir, name), "![dot](img/dot.png)\n")
-			}
-			if err := runCommand(t, "batch", dir, "-o", out, "--format", "pdf",
-				"--concurrency", n, "--quiet"); err != nil {
+			writePNG(t, filepath.Join(dir, "img", "dot.png"))
+			writeFile(t, filepath.Join(dir, "a.md"), "![dot](img/dot.png)\n")
+			writeFile(t, filepath.Join(dir, "sub", "b.md"), "![dot](../img/dot.png)\n")
+			stderr, err := runCommandOutput(t, "batch", dir, "-r", "-o", out, "--format", "pdf",
+				"--concurrency", n, "--quiet")
+			if err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range []string{"a.pdf", "b.pdf"} {
+			if stderr != "" {
+				t.Errorf("unexpected output: %q", stderr)
+			}
+			for _, name := range []string{"a.pdf", "sub/b.pdf"} {
 				doc, err := reader.Parse([]byte(readFile(t, filepath.Join(out, name))))
 				if err != nil {
 					t.Fatalf("reading %s: %v", name, err)
@@ -95,5 +104,77 @@ func TestBatchPDFImages(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// remoteWarning is the message for an image that is not in a PDF.
+func remoteWarning(input, src string) string {
+	return "warning: " + input + ": image \"" + src + "\" is not in the PDF: remote images are not downloaded\n"
+}
+
+// TestBatchPDFMissingImages checks that the images that are not in the PDFs are
+// reported once per file, in order and after the other messages, and that they are
+// not an error.
+func TestBatchPDFMissingImages(t *testing.T) {
+	const url = "https://example.invalid/x.png"
+	for _, n := range []string{"1", "4"} {
+		for _, flag := range []string{"--quiet", "--progress", "--recursive"} {
+			t.Run("concurrency "+n+" "+flag, func(t *testing.T) {
+				dir, out := t.TempDir(), t.TempDir()
+				var want string
+				for _, name := range []string{"a.md", "b.md", "c.md", "d.md"} {
+					path := writeFile(t, filepath.Join(dir, name), "![x]("+url+") ![x]("+url+")\n")
+					want += remoteWarning(path, url)
+				}
+				status := captureBatchOutput(t)
+				stderr, err := runCommandOutput(t, "batch", dir, "-o", out, "--format", "pdf", "--concurrency", n, flag)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if stderr != want {
+					t.Errorf("stderr = %q, want %q", stderr, want)
+				}
+				if strings.Contains(status.String(), "warning") {
+					t.Errorf("warnings on stdout: %q", status.String())
+				}
+				if _, err := os.Stat(filepath.Join(out, "d.pdf")); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+	}
+}
+
+// TestConvertPDFMissingImages is the same for a single file. The HTML output
+// keeps the images as they are, without a warning.
+func TestConvertPDFMissingImages(t *testing.T) {
+	const url = "https://example.invalid/x.png"
+	for _, command := range [][]string{nil, {"convert"}} {
+		for _, format := range []string{"pdf", "html"} {
+			t.Run(strings.Join(append(command, format), " "), func(t *testing.T) {
+				dir := t.TempDir()
+				in := writeFile(t, filepath.Join(dir, "in.md"), "![x]("+url+") <img src=\"data:image/png;base64,AAAA\">\n")
+				out := filepath.Join(dir, "out."+format)
+				stderr, err := runCommandOutput(t, append(command, in, out)...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if format == "html" {
+					if stderr != "" {
+						t.Errorf("unexpected output: %q", stderr)
+					}
+					return
+				}
+				if !strings.HasPrefix(stderr, remoteWarning(in, url)) {
+					t.Errorf("stderr = %q, want it to start with %q", stderr, remoteWarning(in, url))
+				}
+				if !strings.Contains(stderr, `image "data:image/png;base64,..." is not in the PDF`) {
+					t.Errorf("stderr = %q, without the shortened data URI", stderr)
+				}
+				if _, err := os.Stat(out); err != nil {
+					t.Error(err)
+				}
+			})
+		}
 	}
 }

@@ -1,7 +1,6 @@
 package pdf
 
 import (
-	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
@@ -31,16 +30,12 @@ func (dir assetFS) Open(name string) (fs.File, error) {
 	if u, err := url.Parse(name); err == nil {
 		name = u.Path
 	}
-	file, err := os.Open(filepath.Join(string(dir), filepath.FromSlash(name)))
-	if err != nil {
-		return nil, fmt.Errorf("opening a file of the page: %w", err)
-	}
-	return file, nil
+	return os.Open(filepath.Join(string(dir), filepath.FromSlash(name))) //nolint:wrapcheck // fs.FS returns a *PathError
 }
 
 // prepareHTML replaces the elements of a page that folio does not render well.
-// It copies the rest as it is. The images are in assets, which can be nil.
-func prepareHTML(page string, assets fs.FS) string {
+// It copies the rest as it is.
+func prepareHTML(page string) string {
 	var out strings.Builder
 	tokens := html.NewTokenizer(strings.NewReader(page))
 	for {
@@ -54,7 +49,7 @@ func prepareHTML(page string, assets fs.FS) string {
 			case "input":
 				raw = prepareInput(tag, raw)
 			case "img":
-				raw = prepareImage(tag, raw, assets)
+				raw = prepareImage(tag, raw)
 			}
 		}
 		out.WriteString(raw)
@@ -71,31 +66,31 @@ func prepareInput(tag html.Token, raw string) string {
 	return uncheckedBox
 }
 
-// prepareImage encodes the ".." of the path of an image. folio rejects them before
-// it opens the file, but not "%2E%2E", which assetFS decodes. The path of a file
-// that does not exist is not changed, as it can be shown instead of the image.
-func prepareImage(tag html.Token, raw string, assets fs.FS) string {
+// encodedParent is "..", in a form that folio does not reject before it opens the
+// file. assetFS decodes it.
+const encodedParent = "%2E%2E"
+
+// prepareImage encodes the ".." of the path of an image. If the image has no
+// description, folio shows its path instead when it is missing: it must still be
+// the one of the document.
+func prepareImage(tag html.Token, raw string) string {
 	src := strings.TrimSpace(attribute(tag, "src"))
-	if u, err := url.Parse(src); assets == nil || (err == nil && u.Scheme != "") {
+	if u, err := url.Parse(src); err == nil && u.Scheme != "" {
 		return raw
 	}
 	elements := strings.Split(src, "/")
 	for i, element := range elements {
 		if element == ".." {
-			elements[i] = "%2E%2E"
+			elements[i] = encodedParent
 		}
 	}
 	encoded := strings.Join(elements, "/")
 	if encoded == src {
 		return raw
 	}
-	if _, err := fs.Stat(assets, encoded); err != nil {
-		return raw
-	}
-	for i := range tag.Attr {
-		if tag.Attr[i].Key == "src" {
-			tag.Attr[i].Val = encoded
-		}
+	setAttribute(&tag, "src", encoded)
+	if attribute(tag, "alt") == "" {
+		setAttribute(&tag, "alt", "[image: "+src+"]")
 	}
 	return tag.String()
 }
@@ -107,4 +102,14 @@ func attribute(tag html.Token, name string) string {
 		}
 	}
 	return ""
+}
+
+func setAttribute(tag *html.Token, name, value string) {
+	for i := range tag.Attr {
+		if tag.Attr[i].Key == name {
+			tag.Attr[i].Val = value
+			return
+		}
+	}
+	tag.Attr = append(tag.Attr, html.Attribute{Key: name, Val: value})
 }
