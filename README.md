@@ -128,6 +128,10 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 - `-o, --out-dir` (default: ".") - Output directory for HTML files
 - `-p, --pattern` (default: "*.md") - File pattern to match. Repeat to include more patterns.
 - `-r, --recursive` - Process directories recursively
+- `--concurrency` (default: 1) - Render up to this many files at once. For example,
+  `mdtohtml batch ./docs -o ./html --concurrency 4` runs up to four conversions in parallel.
+  Higher values keep more documents in memory. Files are still written in order, so an
+  error leaves later outputs untouched even if they have finished rendering.
 - `--output-template` - Set the output filename before the extension
 - `--progress` - Show a count instead of individual file names. For 103 files it starts at
   `Converting 0/103` and advances after each successful conversion. The count updates in place

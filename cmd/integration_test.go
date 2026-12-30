@@ -804,17 +804,20 @@ func TestSameInputAndOutput(t *testing.T) {
 		})
 	}
 
-	t.Run("batch/pattern matching the output extension", func(t *testing.T) {
-		dir := t.TempDir()
-		input := writeFile(t, filepath.Join(dir, "page.html"), markdown)
-		check(t, input, "batch", "--out-dir", dir, "--pattern", "*.html", dir)
-	})
-	t.Run("batch/output linked to the input", func(t *testing.T) {
-		dir := t.TempDir()
-		input := writeFile(t, filepath.Join(dir, "self.md"), markdown)
-		symlink(t, "self.md", filepath.Join(dir, "self.html"))
-		check(t, input, "batch", "--out-dir", dir, dir)
-	})
+	// Parallel rendering writes the files itself, instead of the converter.
+	for _, n := range []string{"1", "2"} {
+		t.Run("batch/pattern matching the output extension/concurrency "+n, func(t *testing.T) {
+			dir := t.TempDir()
+			input := writeFile(t, filepath.Join(dir, "page.html"), markdown)
+			check(t, input, "batch", "--out-dir", dir, "--pattern", "*.html", "--concurrency", n, dir)
+		})
+		t.Run("batch/output linked to the input/concurrency "+n, func(t *testing.T) {
+			dir := t.TempDir()
+			input := writeFile(t, filepath.Join(dir, "self.md"), markdown)
+			symlink(t, "self.md", filepath.Join(dir, "self.html"))
+			check(t, input, "batch", "--out-dir", dir, "--concurrency", n, dir)
+		})
+	}
 }
 
 // TestBatchCollision checks that a batch fails without converting anything when
