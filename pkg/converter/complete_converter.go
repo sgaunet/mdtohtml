@@ -34,7 +34,7 @@ func NewCompleteConverter(opts Options) *CompleteConverter {
 	return &CompleteConverter{
 		goldmarkConverter: goldmarkConverter,
 		// The same parser gives the title the typography of the rendered heading.
-		titleExtractor: heading.NewMarkdownTitleExtractorWithParser(goldmarkConverter.md.Parser()),
+		titleExtractor: heading.NewMarkdownTitleExtractorWithParser(goldmarkConverter.Parser()),
 		htmlTemplate:   tmpl,
 		noCSS:          opts.NoCSS,
 	}

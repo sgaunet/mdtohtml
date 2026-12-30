@@ -14,7 +14,7 @@ A powerful command-line tool to convert Markdown files to HTML with GitHub-style
 - **Single file conversion** - Convert individual Markdown files to HTML
 - **Batch processing** - Convert multiple files at once with pattern matching
 - **Recursive processing** - Process entire directory trees
-- **Validation** - Check Markdown syntax without generating output
+- **Validation** - Find what will not render as intended (unclosed code fences, broken references, missing images...), as text or JSON
 - **Shell completion** - Auto-completion for bash and zsh
 - **GitHub-style CSS** - Beautiful GitHub-inspired styling
 - **Smart typography** - Optional smart quotes, dashes, and fractions
@@ -28,7 +28,7 @@ mdtohtml README.md README.html
 # Batch convert all .md files in a directory
 mdtohtml batch ./docs --out-dir ./html
 
-# Validate Markdown syntax
+# Check a file without converting it
 mdtohtml validate document.md
 ```
 
@@ -195,7 +195,7 @@ detected during the conversion: the files already converted are kept.
 
 ### Validate Command
 
-Check Markdown syntax without generating output:
+Check Markdown files without generating output:
 
 ```bash
 # Validate a single file
@@ -204,12 +204,76 @@ mdtohtml validate document.md
 # Validate several files
 mdtohtml validate README.md docs/*.md
 
+# Fail if there is a problem, for example in CI or in a pre-commit hook
+mdtohtml validate --strict docs/*.md
+
+# Write the report as JSON
+mdtohtml validate --format json docs/*.md
+
 # Validate with specific parser settings
 mdtohtml validate document.md --smartypants=false
 ```
 
-All files are checked, even after a failure. Returns exit code 0 if all of them are valid, non-zero
-otherwise.
+Any text is valid Markdown, so a mistake does not stop the conversion: it shows in the output. This command
+reports the parts of the files that are probably not rendered as intended:
+
+```
+docs/setup.md:12:1: code fence is not closed (unclosed-fence)
+docs/setup.md:20:5: no definition for the reference "guide" (undefined-reference)
+⚠ docs/setup.md has 2 problems
+✓ docs/usage.md is valid Markdown
+```
+
+| Rule | Problem |
+|------|---------|
+| `unclosed-fence` | A code fence is never closed: the text after it is rendered as code |
+| `undefined-reference` | `[text][ref]`, `[ref][]` or `![alt][ref]` without a definition of `ref`. `[ref]` alone is not reported, as it is often plain text |
+| `undefined-footnote` | `[^1]` without a definition |
+| `broken-anchor` | `[text](#anchor)` without a heading or an HTML `id` or `name` for the anchor |
+| `missing-image` | The file of a relative image does not exist, starting from the directory of the Markdown file |
+| `empty-link` | A link or an image without a destination |
+| `table-columns` | A table row with more cells than the header, a header that does not match the row of dashes below it, or text without a blank line after a table, which becomes a row. A row can leave out its last cells |
+| `heading-space` | `#Title` instead of `# Title` |
+
+Anchors are those of the generated HTML, which can differ from those of GitHub: letters with an accent are
+removed, so the anchor of `## Résumé` is `#rsum`. Links to other files are not checked, as they can be pages
+that are not converted yet.
+
+To keep a text that is reported by mistake, escape it (`\[^a-z]`, `\#tag`) or write it as code.
+
+**Options:**
+- `--strict` - Fail if a file has problems. By default, they are only warnings.
+- `--format` (default: "text") - Format of the report: `text` or `json`
+- `--smartypants`, `--latexdashes` and `--fractions`, as for the convert command
+
+**Exit code:** 0 if all files could be checked, even with problems. Non-zero if a file cannot be read or, with
+`--strict`, if a file has problems. All files are checked, even after a failure.
+
+**JSON report:** a single document on the standard output, with all the files in the order of the command line.
+Lines and columns start at 1. `error` is only there if the file could not be checked.
+
+```json
+{
+  "files": [
+    {
+      "path": "docs/setup.md",
+      "problems": [
+        {
+          "line": 12,
+          "column": 1,
+          "rule": "unclosed-fence",
+          "message": "code fence is not closed"
+        }
+      ]
+    },
+    {
+      "path": "docs/missing.md",
+      "error": "input file not found: docs/missing.md",
+      "problems": []
+    }
+  ]
+}
+```
 
 ### Shell Completion
 
@@ -239,7 +303,7 @@ mdtohtml README.md README.html
 mdtohtml batch ./docs --out-dir ./website/docs --recursive
 
 # Validate before committing
-mdtohtml validate *.md
+mdtohtml validate --strict *.md
 
 # Convert with plain typography
 mdtohtml input.md output.html --smartypants=false --fractions=false
@@ -286,6 +350,18 @@ func main() {
 
 Implement the `heading.TitleExtractor` or `htmldoc.HTMLTemplate` interfaces to replace the defaults with your own logic.
 The title is plain text: the extractor returns it without markup, and the template escapes it.
+
+The `validator` package finds the problems reported by the `validate` command:
+
+```go
+gc := converter.NewGoldmarkConverter(converter.DefaultOptions())
+linter := validator.NewLinter(gc.Parser())
+
+// The second argument is the directory of the relative images. Leave it empty not to check them.
+for _, p := range linter.Lint(markdown, "docs") {
+	fmt.Printf("%d:%d: %s (%s)\n", p.Line, p.Column, p.Message, p.Rule)
+}
+```
 
 # Docker Image
 

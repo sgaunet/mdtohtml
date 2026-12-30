@@ -64,3 +64,70 @@ testcases:
           - result.systemout ShouldContainSubstring "headings.md is valid Markdown"
           - result.systemerr ShouldContainSubstring "input file not found"
           - result.systemerr ShouldContainSubstring "input path is a directory"
+
+  - name: problems are reported with their position, as warnings
+    steps:
+      - type: exec
+        script: '{{.bin}} validate {{.fix}}/lint/problems.md'
+        assertions:
+          - result.code ShouldEqual 0
+          - 'result.systemout ShouldContainSubstring "problems.md:3:5: no definition for the reference"'
+          - 'result.systemout ShouldContainSubstring "problems.md:3:25: no heading or HTML id for the anchor"'
+          - 'result.systemout ShouldContainSubstring "problems.md:3:49: link has no destination (empty-link)"'
+          - 'result.systemout ShouldContainSubstring "problems.md:4:13: no definition for the footnote"'
+          - 'result.systemout ShouldContainSubstring "problems.md:6:1: image file"'
+          - 'result.systemout ShouldContainSubstring "problems.md:8:1: no space after"'
+          - 'result.systemout ShouldContainSubstring "problems.md:12:1: row has 3 cells but the table has 2 columns"'
+          - 'result.systemout ShouldContainSubstring "problems.md:14:1: code fence is not closed (unclosed-fence)"'
+          - result.systemout ShouldContainSubstring "problems.md has 8 problems"
+          - result.systemout ShouldNotContainSubstring "is valid Markdown"
+          - result.systemerr ShouldBeEmpty
+
+  - name: --strict fails on problems, after checking all files
+    steps:
+      - type: exec
+        script: '{{.bin}} validate --strict {{.fix}}/lint/problems.md {{.fix}}/simple/headings.md'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemout ShouldContainSubstring "problems.md has 8 problems"
+          - result.systemout ShouldContainSubstring "headings.md is valid Markdown"
+          - result.systemerr ShouldContainSubstring "problems found in 1 file"
+
+  - name: --strict accepts files without problems
+    steps:
+      - type: exec
+        script: '{{.bin}} validate --strict {{.fix}}/simple/*.md {{.fix}}/images/*.md {{.fix}}/tables/*.md {{.fix}}/code/*.md'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemerr ShouldBeEmpty
+
+  - name: --format json writes a single document
+    steps:
+      - type: exec
+        script: '{{.bin}} validate --format json {{.fix}}/lint/problems.md {{.fix}}/simple/headings.md'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemoutjson.files.files0.problems.problems0.line ShouldEqual 3
+          - result.systemoutjson.files.files0.problems.problems0.column ShouldEqual 5
+          - result.systemoutjson.files.files0.problems.problems0.rule ShouldEqual "undefined-reference"
+          - result.systemoutjson.files.files1.path ShouldContainSubstring "headings.md"
+          - result.systemout ShouldNotContainSubstring "is valid Markdown"
+          - result.systemerr ShouldBeEmpty
+
+  - name: --format json reports the files that cannot be read
+    steps:
+      - type: exec
+        script: '{{.bin}} validate --format json {{.fix}}/does-not-exist.md'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemoutjson.files.files0.error ShouldContainSubstring "input file not found"
+          - result.systemerr ShouldContainSubstring "input file not found"
+
+  - name: unknown report format returns exit 1
+    steps:
+      - type: exec
+        script: '{{.bin}} validate --format html {{.fix}}/simple/headings.md'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemout ShouldBeEmpty
+          - result.systemerr ShouldContainSubstring "expected text or json"
