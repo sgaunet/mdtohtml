@@ -47,6 +47,15 @@ type ProcessOptions struct {
 	// Preview, when non-nil, receives the planned conversions instead of
 	// creating directories or converting files.
 	Preview io.Writer
+
+	// Status receives conversion messages. It defaults to stdout. Use
+	// io.Discard for a quiet batch. Preview output is independent of Status.
+	Status io.Writer
+
+	// OnProgress, when set, replaces per-file messages. It is called
+	// before the first conversion (done == 0) and after each success.
+	// The final summary still goes to Status.
+	OnProgress func(done, total int)
 }
 
 // FileInfo represents information about a file to be processed.

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 	"github.com/sgaunet/mdtohtml/pkg/processor"
@@ -13,6 +14,8 @@ var (
 	patterns  []string
 	recursive bool
 	dryRun    bool
+	progress  bool
+	quiet     bool
 )
 
 var batchCmd = &cobra.Command{
@@ -37,6 +40,9 @@ func init() {
 		`File pattern to match (default "*.md"); repeat to match any pattern. A "/" selects relative paths`)
 	batchCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Process directories recursively")
 	batchCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Preview input and output paths without writing files")
+	batchCmd.Flags().BoolVar(&progress, "progress", false, "Update a done/total count after each successful conversion")
+	batchCmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "Suppress conversion status messages")
+	batchCmd.MarkFlagsMutuallyExclusive("progress", "quiet")
 	batchCmd.Flags().BoolVar(&smartypants, "smartypants", true,
 		`Convert quotes to curly quotes, -- to en/em-dash, ... to ellipsis`)
 	batchCmd.Flags().BoolVar(&latexdashes, "latexdashes", true,
@@ -104,6 +110,15 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 		Patterns:  patterns,
 		Recursive: recursive,
 		OutputExt: extForFormat(format),
+		Status:    cmd.OutOrStdout(),
+	}
+	if progress {
+		counter := newBatchProgress(processOptions.Status)
+		processOptions.OnProgress = counter.update
+		defer counter.finish()
+	}
+	if quiet {
+		processOptions.Status = io.Discard
 	}
 	if dryRun {
 		processOptions.Preview = cmd.OutOrStdout()

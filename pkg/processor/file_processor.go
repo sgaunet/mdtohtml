@@ -3,6 +3,7 @@ package processor
 import (
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -59,18 +60,21 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return previewFiles(options.Preview, plan)
 	}
 	if len(files) == 0 {
-		fmt.Printf("No files matching pattern '%s' found in '%s'\n", strings.Join(patterns, "', '"), dir)
+		options.logger().Printf("No files matching pattern '%s' found in '%s'", strings.Join(patterns, "', '"), dir)
 		return nil
 	}
 
-	// Process each file
-	fmt.Printf("Converting %d files...\n", len(files))
-	if err := p.convertFiles(plan); err != nil {
+	if err := p.convertFiles(plan, options); err != nil {
 		return fmt.Errorf("batch processing '%s': %w", dir, err)
 	}
-
-	fmt.Printf("Successfully converted %d files to '%s'\n", len(files), options.OutputDir)
 	return nil
+}
+
+func (o ProcessOptions) logger() *log.Logger {
+	if o.Status == nil {
+		o.Status = os.Stdout
+	}
+	return log.New(o.Status, "", 0)
 }
 
 // prepareOutputDir creates the output directory, except for a preview.
@@ -207,21 +211,34 @@ func (p *FileProcessor) findFilesRecursive(dir string, patterns []string) ([]str
 // convertFiles converts the planned files in order. Two different output paths
 // can still lead to the same file, which is only known once it is written: this
 // stops before the second conversion replaces the result of the first.
-func (p *FileProcessor) convertFiles(plan []FileInfo) error {
+func (p *FileProcessor) convertFiles(plan []FileInfo, options ProcessOptions) error {
+	status := options.logger()
+	detail := status
+	if options.OnProgress != nil {
+		detail = log.New(io.Discard, "", 0)
+		options.OnProgress(0, len(plan))
+	} else {
+		status.Printf("Converting %d files...", len(plan))
+	}
+
 	var written fileSet
-	for _, f := range plan {
+	for i, f := range plan {
 		if other, found := written.find(f.OutputPath); found {
 			return sharedOutputError(other, f.InputPath, f.OutputPath)
 		}
-		if err := p.processFile(f.InputPath, f.OutputPath); err != nil {
+		if err := p.processFile(f.InputPath, f.OutputPath, detail); err != nil {
 			return err
 		}
 		written.add(f.OutputPath, f.InputPath)
+		if options.OnProgress != nil {
+			options.OnProgress(i+1, len(plan))
+		}
 	}
+	status.Printf("Successfully converted %d files to '%s'", len(plan), options.OutputDir)
 	return nil
 }
 
-func (p *FileProcessor) processFile(file, outputPath string) error {
+func (p *FileProcessor) processFile(file, outputPath string, detail *log.Logger) error {
 	// Create subdirectories if needed
 	const defaultDirMode = 0755
 	if err := os.MkdirAll(filepath.Dir(outputPath), defaultDirMode); err != nil {
@@ -231,7 +248,7 @@ func (p *FileProcessor) processFile(file, outputPath string) error {
 		return fmt.Errorf("error creating directory for '%s': %w", outputPath, err)
 	}
 
-	fmt.Printf("Converting %s -> %s\n", file, outputPath)
+	detail.Printf("Converting %s -> %s", file, outputPath)
 	if err := p.converter.ConvertFile(file, outputPath); err != nil {
 		return fmt.Errorf("error converting '%s': %w", file, err)
 	}
