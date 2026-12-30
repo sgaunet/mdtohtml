@@ -42,6 +42,7 @@ func runCommandOutput(t *testing.T, args ...string) (string, error) {
 	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive, &dryRun, &progress, &quiet} {
 		preserve(t, p)
 	}
+	preserve(t, &concurrency)
 	preserve(t, &patterns)
 	for _, p := range []*string{
 		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir, &outputTemplate,

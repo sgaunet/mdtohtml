@@ -54,6 +54,11 @@ type ProcessOptions struct {
 	// Empty defaults to DefaultOutputExt.
 	OutputExt string
 
+	// Concurrency limits the number of files rendered at once. Values below
+	// two use sequential ConvertFile calls. Higher values require a converter
+	// safe for concurrent Convert calls. Writes and progress stay in plan order.
+	Concurrency int
+
 	// Preview, when non-nil, receives the planned conversions instead of
 	// creating directories or converting files.
 	Preview io.Writer

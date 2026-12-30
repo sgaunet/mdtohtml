@@ -82,12 +82,17 @@ func New(opts converter.Options, pdfOpts Options) (*Converter, error) {
 // resolve from this entry point because no input directory is known; use
 // ConvertFile when assets need to load from disk.
 func (c *Converter) Convert(input []byte) ([]byte, error) {
+	return c.ConvertInDir(input, "")
+}
+
+// ConvertInDir renders PDF bytes with relative assets resolved from dir.
+func (c *Converter) ConvertInDir(input []byte, dir string) ([]byte, error) {
 	htmlBytes, err := c.htmlConv.Convert(input)
 	if err != nil {
 		return nil, fmt.Errorf("markdown to HTML: %w", err)
 	}
 
-	doc, err := c.renderPDF(string(htmlBytes), "")
+	doc, err := c.renderPDF(string(htmlBytes), dir)
 	if err != nil {
 		return nil, err
 	}

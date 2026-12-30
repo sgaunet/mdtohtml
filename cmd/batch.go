@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -12,6 +13,7 @@ import (
 var (
 	outputDir      string
 	outputTemplate string
+	concurrency    int
 	patterns       []string
 	recursive      bool
 	dryRun         bool
@@ -19,12 +21,19 @@ var (
 	quiet          bool
 )
 
+var errInvalidConcurrency = errors.New("--concurrency must be at least 1")
+
 var batchCmd = &cobra.Command{
 	Use:   "batch [input-dir]",
 	Short: "Convert multiple Markdown files to HTML",
 	Long: `Convert multiple Markdown files to HTML with GitHub-style CSS.
 By default, processes all *.md files in the specified directory.`,
-	Args: cobra.ExactArgs(1),
+	Args: cobra.MatchAll(cobra.ExactArgs(1), func(_ *cobra.Command, _ []string) error {
+		if concurrency < 1 {
+			return errInvalidConcurrency
+		}
+		return nil
+	}),
 	RunE: batchConvert,
 	Example: `  mdtohtml batch ./docs --out-dir ./html
   mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
@@ -38,6 +47,7 @@ func init() {
 	rootCmd.AddCommand(batchCmd)
 
 	batchCmd.Flags().StringVarP(&outputDir, "out-dir", "o", ".", "Output directory for HTML files")
+	batchCmd.Flags().IntVar(&concurrency, "concurrency", 1, "Maximum number of files to render at once")
 	batchCmd.Flags().StringVar(&outputTemplate, "output-template", "",
 		"Output filename before the extension, with {name}, {dir} and {date}")
 	batchCmd.Flags().StringArrayVarP(&patterns, "pattern", "p", nil,
@@ -111,6 +121,7 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 	processOptions := processor.ProcessOptions{
 		OutputDir:      outputDir,
 		OutputTemplate: outputTemplate,
+		Concurrency:    concurrency,
 		Pattern:        "*.md",
 		Patterns:       patterns,
 		Recursive:      recursive,

@@ -222,12 +222,19 @@ func (p *FileProcessor) convertFiles(plan []FileInfo, options ProcessOptions) er
 		status.Printf("Converting %d files...", len(plan))
 	}
 
+	convert := p.converter.ConvertFile
+	if options.Concurrency > 1 {
+		pool := p.startRenderPool(plan, options.Concurrency)
+		defer pool.close()
+		convert = pool.writeNext
+	}
+
 	var written fileSet
 	for i, f := range plan {
 		if other, found := written.find(f.OutputPath); found {
 			return sharedOutputError(other, f.InputPath, f.OutputPath)
 		}
-		if err := p.processFile(f.InputPath, f.OutputPath, detail); err != nil {
+		if err := processFile(f.InputPath, f.OutputPath, detail, convert); err != nil {
 			return err
 		}
 		written.add(f.OutputPath, f.InputPath)
@@ -239,7 +246,7 @@ func (p *FileProcessor) convertFiles(plan []FileInfo, options ProcessOptions) er
 	return nil
 }
 
-func (p *FileProcessor) processFile(file, outputPath string, detail *log.Logger) error {
+func processFile(file, outputPath string, detail *log.Logger, convert func(string, string) error) error {
 	// Create subdirectories if needed
 	const defaultDirMode = 0755
 	if err := os.MkdirAll(filepath.Dir(outputPath), defaultDirMode); err != nil {
@@ -250,7 +257,7 @@ func (p *FileProcessor) processFile(file, outputPath string, detail *log.Logger)
 	}
 
 	detail.Printf("Converting %s -> %s", file, outputPath)
-	if err := p.converter.ConvertFile(file, outputPath); err != nil {
+	if err := convert(file, outputPath); err != nil {
 		return fmt.Errorf("error converting '%s': %w", file, err)
 	}
 
