@@ -197,11 +197,15 @@ Check Markdown syntax without generating output:
 # Validate a single file
 mdtohtml validate document.md
 
+# Validate several files
+mdtohtml validate README.md docs/*.md
+
 # Validate with specific parser settings
 mdtohtml validate document.md --smartypants=false
 ```
 
-Returns exit code 0 if valid, non-zero if invalid.
+All files are checked, even after a failure. Returns exit code 0 if all of them are valid, non-zero
+otherwise.
 
 ### Shell Completion
 
