@@ -39,13 +39,13 @@ func runCommandOutput(t *testing.T, args ...string) (string, error) {
 	for _, name := range []string{"progress", "quiet"} {
 		preserve(t, &batchCmd.Flags().Lookup(name).Changed)
 	}
-	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive, &dryRun, &progress, &quiet} {
+	for _, p := range []*bool{&smartypants, &latexdashes, &fractions, &safeMode, &noCSS, &recursive, &dryRun, &progress, &quiet, &strict} {
 		preserve(t, p)
 	}
 	preserve(t, &concurrency)
 	preserve(t, &patterns)
 	for _, p := range []*string{
-		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir, &outputTemplate,
+		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir, &outputTemplate, &reportFormat,
 	} {
 		preserve(t, p)
 	}
@@ -505,6 +505,7 @@ func TestValidateCommand(t *testing.T) {
 		{name: "no arguments", args: []string{}, wantMsg: "requires at least 1 arg(s), only received 0"},
 		{name: "missing file", args: []string{missing}, wantErr: errFileNotFound, wantMsg: missing},
 		{name: "directory as input", args: []string{dir}, wantErr: errNotAFile, wantMsg: dir},
+		{name: "unknown format", args: []string{"--format", "html", missing}, wantErr: errUnknownReportFormat, wantMsg: "html"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -521,6 +522,102 @@ func TestValidateCommand(t *testing.T) {
 		tc := errorCase{wantErr: os.ErrPermission, wantMsg: "validation failed for " + unreadable}
 		tc.check(t, runCommand(t, "validate", unreadable))
 	})
+}
+
+// TestValidateReport checks how the problems are reported. The rules are tested in
+// pkg/validator.
+func TestValidateReport(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writeFile(t, "valid.md", "# Title\n\n![logo](img/logo.png)\n")
+	writeFile(t, "img/logo.png", "")
+	writeFile(t, "docs/one.md", "```\ncode\n")
+	// The image is next to the other file, not to this one.
+	writeFile(t, "docs/two.md", "Text <b>\n[a][b]\n\n![logo](img/logo.png)\n")
+
+	const (
+		textReport = `✓ valid.md is valid Markdown
+docs/one.md:1:1: code fence is not closed (unclosed-fence)
+⚠ docs/one.md has 1 problem
+docs/two.md:2:1: no definition for the reference "b" (undefined-reference)
+docs/two.md:4:1: image file "img/logo.png" not found (missing-image)
+⚠ docs/two.md has 2 problems
+`
+		jsonReport = `{
+  "files": [
+    {
+      "path": "valid.md",
+      "problems": []
+    },
+    {
+      "path": "docs/one.md",
+      "problems": [
+        {
+          "line": 1,
+          "column": 1,
+          "rule": "unclosed-fence",
+          "message": "code fence is not closed"
+        }
+      ]
+    }
+  ]
+}
+`
+		jsonError = `{
+  "files": [
+    {
+      "path": "<missing>.md",
+      "error": "input file not found: <missing>.md",
+      "problems": []
+    }
+  ]
+}
+`
+	)
+	files := []string{"valid.md", "docs/one.md", "docs/two.md"}
+
+	tests := []struct {
+		name string
+		args []string
+		// want is the report, which the error follows.
+		want     string
+		wantErrs []error
+		wantMsg  string
+	}{
+		{name: "text", args: files, want: textReport},
+		{name: "strict", args: append([]string{"--strict"}, files...), want: textReport,
+			wantErrs: []error{errProblemsFound}, wantMsg: "problems found in 2 files"},
+		{name: "strict, one file", args: []string{"--strict", "docs/one.md"},
+			want:     "docs/one.md:1:1: code fence is not closed (unclosed-fence)\n⚠ docs/one.md has 1 problem\n",
+			wantErrs: []error{errProblemsFound}, wantMsg: "problems found in 1 file"},
+		{name: "strict, no problem", args: []string{"--strict", "valid.md"}, want: "✓ valid.md is valid Markdown\n"},
+		{name: "strict, missing file", args: []string{"--strict", "missing.md", "docs/two.md", "valid.md"},
+			want:     textReport[strings.Index(textReport, "docs/two.md"):] + "✓ valid.md is valid Markdown\n",
+			wantErrs: []error{errFileNotFound, errProblemsFound}, wantMsg: "missing.md\nproblems found in 1 file"},
+		{name: "json", args: []string{"--format", "json", "valid.md", "docs/one.md"}, want: jsonReport},
+		{name: "json, strict", args: []string{"--format=JSON", "--strict", "valid.md", "docs/one.md"}, want: jsonReport,
+			wantErrs: []error{errProblemsFound}, wantMsg: "problems found in 1 file"},
+		{name: "json, missing file", args: []string{"--format", "json", "<missing>.md"}, want: jsonError,
+			wantErrs: []error{errFileNotFound}, wantMsg: "<missing>.md"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := runCommandOutput(t, append([]string{"validate"}, tt.args...)...)
+			want := tt.want
+			if tt.wantErrs == nil {
+				if err != nil {
+					t.Errorf("unexpected error: %v", err)
+				}
+			} else {
+				for _, wantErr := range tt.wantErrs {
+					errorCase{wantErr: wantErr, wantMsg: tt.wantMsg}.check(t, err)
+				}
+				want += "Error: " + err.Error() + "\n"
+			}
+			if got != want {
+				t.Errorf("output = %q, want %q", got, want)
+			}
+		})
+	}
 }
 
 // TestUsageOnErrors checks that the usage is printed when the command line is
@@ -550,6 +647,7 @@ func TestUsageOnErrors(t *testing.T) {
 		{name: "batch/missing directory", args: []string{"batch", "--out-dir", missing, missing}},
 		{name: "batch/empty pattern", args: []string{"batch", "--out-dir", missing, "--pattern", "", dir}},
 		{name: "validate/missing file", args: []string{"validate", missing}},
+		{name: "validate/unknown format", args: []string{"validate", "--format", "pdf", input}},
 	}
 
 	for _, tt := range tests {

@@ -55,6 +55,7 @@ testcases:
         script: '{{.bin}} validate --help'
         assertions:
           - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "--strict"
           - result.systemout ShouldContainSubstring "smartypants"
           - result.systemout ShouldNotContainSubstring "out-dir"
 

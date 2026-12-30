@@ -55,6 +55,12 @@ func NewGoldmarkConverter(opts Options) *GoldmarkConverter {
 	}
 }
 
+// Parser returns the parser of the converter. Documents parsed with it have the
+// same structure, typography and heading IDs as the converted ones.
+func (c *GoldmarkConverter) Parser() parser.Parser {
+	return c.md.Parser()
+}
+
 // Convert transforms markdown content to HTML.
 func (c *GoldmarkConverter) Convert(input []byte) ([]byte, error) {
 	var buf bytes.Buffer
