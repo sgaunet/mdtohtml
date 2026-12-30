@@ -217,6 +217,35 @@ testcases:
         assertions:
           - result.code ShouldEqual 0
 
+  - name: output template sets the filename and keeps the directories
+    steps:
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --recursive --output-template "{dir}-{name}" --out-dir {{.out}}/template'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "Successfully converted 3 files"
+      - type: exec
+        script: 'test -f {{.out}}/template/nested-top.html && test -f {{.out}}/template/sub/sub-inner.html && test -f {{.out}}/template/sub/deeper/deeper-leaf.html'
+        assertions:
+          - result.code ShouldEqual 0
+
+  - name: invalid output templates return exit 1 and create nothing
+    steps:
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --output-template "{title}" --out-dir {{.out}}/bad-template'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "invalid output template"
+      - type: exec
+        script: '{{.bin}} batch {{.fix}}/nested --output-template "sub/{name}" --out-dir {{.out}}/bad-template'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemerr ShouldContainSubstring "invalid output template"
+      - type: exec
+        script: 'test ! -e {{.out}}/bad-template'
+        assertions:
+          - result.code ShouldEqual 0
+
   - name: root directory is accepted as out-dir
     steps:
       - type: exec

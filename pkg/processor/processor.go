@@ -26,6 +26,10 @@ type ProcessOptions struct {
 	// {name} for the input stem, {dir} for its parent directory name and
 	// {date} for the local date of the batch (YYYY-MM-DD). An empty template
 	// preserves the input stem. The relative directory stays the same.
+	// {dir} is empty for a file directly in the filesystem root.
+	//
+	// ErrInvalidOutputTemplate is returned if it contains "/", "\", an unknown
+	// variable or a stray brace.
 	OutputTemplate string
 
 	// Pattern is the file pattern to match, with the syntax of [filepath.Match].

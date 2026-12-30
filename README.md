@@ -148,6 +148,9 @@ the local date at the start of the batch (`YYYY-MM-DD`). The template changes on
 filename. The relative directory and the extension for the selected format stay in place.
 For example, the template `{dir}-{name}` maps `docs/api/intro.en.md` to
 `output/api/api-intro.en.html` in the example above. Use `--dry-run` to preview the names.
+`{dir}` is empty for files directly in the filesystem root, which has no name.
+The batch stops with an error, before writing anything, if the template contains `/`, `\`, an
+unknown variable such as `{title}`, or a stray `{` or `}`.
 
 **Patterns:** Specify `--pattern` once per pattern. The default `*.md` applies only when you
 omit the flag. Files matching more than one pattern are converted once, and name collisions

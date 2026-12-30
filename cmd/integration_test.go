@@ -574,6 +574,20 @@ func TestBatchDryRun(t *testing.T) {
 		assertNotExist(t, out)
 	})
 
+	t.Run("template with the working directory as input", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "docs")
+		writeFile(t, filepath.Join(dir, "guide.md"), "# Guide")
+		t.Chdir(dir)
+		preview := captureBatchOutput(t)
+		if err := runCommand(t, "batch", "--dry-run", "--output-template", "{dir}-{name}", "."); err != nil {
+			t.Fatal(err)
+		}
+		want := "Dry run: 1 matched\nguide.md -> docs-guide.html\n"
+		if got := preview.String(); got != want {
+			t.Errorf("preview = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("preserves existing HTML", func(t *testing.T) {
 		dir := t.TempDir()
 		input := writeFile(t, filepath.Join(dir, "guide.md"), "# New\n")
@@ -839,6 +853,13 @@ func TestBatchCollision(t *testing.T) {
 			files:   []string{"docs/a.html", "a.md"},
 			out:     "docs",
 			flags:   []string{"--pattern", "*", "--recursive"},
+			wantMsg: "would overwrite the input",
+		},
+		{
+			name:    "another source as templated output",
+			files:   []string{"a.md", "new-a.html"},
+			out:     ".",
+			flags:   []string{"--pattern", "*", "--output-template", "new-{name}"},
 			wantMsg: "would overwrite the input",
 		},
 	}

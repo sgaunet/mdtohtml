@@ -30,7 +30,8 @@ By default, processes all *.md files in the specified directory.`,
   mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
   mdtohtml batch ./docs -p "*.md" -p "*.markdown" --out-dir ./public
   mdtohtml batch ./docs --recursive --out-dir ./output
-  mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output`,
+  mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output
+  mdtohtml batch ./docs --recursive --out-dir ./output --output-template "{dir}-{name}"`,
 }
 
 func init() {

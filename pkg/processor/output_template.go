@@ -35,7 +35,11 @@ func outputPath(file, inputDir string, options ProcessOptions, date string) (str
 	if err != nil {
 		return "", fmt.Errorf("resolving parent directory of '%s': %w", file, err)
 	}
+	dir := filepath.Base(parent)
+	if dir == string(filepath.Separator) {
+		dir = "" // The filesystem root has no name.
+	}
 	stem := strings.TrimSuffix(filepath.Base(output), options.OutputExt)
-	name := expandTemplate(options.OutputTemplate, stem, filepath.Base(parent), date)
+	name := expandTemplate(options.OutputTemplate, stem, dir, date)
 	return filepath.Join(filepath.Dir(output), name+options.OutputExt), nil
 }

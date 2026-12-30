@@ -317,6 +317,16 @@ func TestBatchCommandErrors(t *testing.T) {
 			wantErr: processor.ErrInvalidOutputTemplate,
 		},
 		{
+			name:    "template with a backslash",
+			args:    []string{"--output-template", `sub\{name}`, docs},
+			wantErr: processor.ErrInvalidOutputTemplate,
+		},
+		{
+			name:    "template with a stray brace",
+			args:    []string{"--output-template", "{name}}", docs},
+			wantErr: processor.ErrInvalidOutputTemplate,
+		},
+		{
 			name:    "invalid pattern before a valid one",
 			args:    []string{"-p", "[", "--pattern", "*.md", docs},
 			wantErr: processor.ErrInvalidPattern,
