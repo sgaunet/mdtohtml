@@ -111,6 +111,9 @@ mdtohtml batch ./docs --recursive --out-dir ./output
 # Only process a part of the tree
 mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output
 
+# Name each output after the parent directory and input file
+mdtohtml batch ./docs --recursive --out-dir ./output --output-template "{dir}-{name}"
+
 # Show a running count instead of file names
 mdtohtml batch ./docs --out-dir ./html --progress
 
@@ -125,6 +128,7 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 - `-o, --out-dir` (default: ".") - Output directory for HTML files
 - `-p, --pattern` (default: "*.md") - File pattern to match. Repeat to include more patterns.
 - `-r, --recursive` - Process directories recursively
+- `--output-template` - Set the output filename before the extension
 - `--progress` - Show a count instead of individual file names. For 103 files it starts at
   `Converting 0/103` and advances after each successful conversion. The count updates in place
   in a terminal, or on a new line for each update in a pipe or log. The final summary is unchanged.
@@ -137,6 +141,16 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
   the input files are readable, that the CSS files or URLs exist, or that the output directory
   can be created and written to.
 - Plus all [typography options](#convert-command-default) from convert command
+
+**Output names** use the input filename by default. Use `{name}` for the input filename
+without its last extension, `{dir}` for the name of its parent directory and `{date}` for
+the local date at the start of the batch (`YYYY-MM-DD`). The template changes only the
+filename. The relative directory and the extension for the selected format stay in place.
+For example, the template `{dir}-{name}` maps `docs/api/intro.en.md` to
+`output/api/api-intro.en.html` in the example above. Use `--dry-run` to preview the names.
+`{dir}` is empty for files directly in the filesystem root, which has no name.
+The batch stops with an error, before writing anything, if the template contains `/`, `\`, an
+unknown variable such as `{title}`, or a stray `{` or `}`.
 
 **Patterns:** Specify `--pattern` once per pattern. The default `*.md` applies only when you
 omit the flag. Files matching more than one pattern are converted once, and name collisions

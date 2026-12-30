@@ -10,12 +10,13 @@ import (
 )
 
 var (
-	outputDir string
-	patterns  []string
-	recursive bool
-	dryRun    bool
-	progress  bool
-	quiet     bool
+	outputDir      string
+	outputTemplate string
+	patterns       []string
+	recursive      bool
+	dryRun         bool
+	progress       bool
+	quiet          bool
 )
 
 var batchCmd = &cobra.Command{
@@ -29,13 +30,16 @@ By default, processes all *.md files in the specified directory.`,
   mdtohtml batch ./docs --pattern "*.markdown" --out-dir ./public
   mdtohtml batch ./docs -p "*.md" -p "*.markdown" --out-dir ./public
   mdtohtml batch ./docs --recursive --out-dir ./output
-  mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output`,
+  mdtohtml batch ./docs --recursive --pattern "guides/**/*.md" --out-dir ./output
+  mdtohtml batch ./docs --recursive --out-dir ./output --output-template "{dir}-{name}"`,
 }
 
 func init() {
 	rootCmd.AddCommand(batchCmd)
 
 	batchCmd.Flags().StringVarP(&outputDir, "out-dir", "o", ".", "Output directory for HTML files")
+	batchCmd.Flags().StringVar(&outputTemplate, "output-template", "",
+		"Output filename before the extension, with {name}, {dir} and {date}")
 	batchCmd.Flags().StringArrayVarP(&patterns, "pattern", "p", nil,
 		`File pattern to match (default "*.md"); repeat to match any pattern. A "/" selects relative paths`)
 	batchCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Process directories recursively")
@@ -105,12 +109,13 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 	proc := processor.NewFileProcessor(conv)
 
 	processOptions := processor.ProcessOptions{
-		OutputDir: outputDir,
-		Pattern:   "*.md",
-		Patterns:  patterns,
-		Recursive: recursive,
-		OutputExt: extForFormat(format),
-		Status:    cmd.OutOrStdout(),
+		OutputDir:      outputDir,
+		OutputTemplate: outputTemplate,
+		Pattern:        "*.md",
+		Patterns:       patterns,
+		Recursive:      recursive,
+		OutputExt:      extForFormat(format),
+		Status:         cmd.OutOrStdout(),
 	}
 	if progress {
 		counter := newBatchProgress(processOptions.Status)

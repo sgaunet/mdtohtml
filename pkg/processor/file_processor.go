@@ -37,6 +37,10 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 		return err
 	}
 
+	if err := validateOutputTemplate(options.OutputTemplate); err != nil {
+		return err
+	}
+
 	if err := prepareOutputDir(options); err != nil {
 		return err
 	}
@@ -48,10 +52,7 @@ func (p *FileProcessor) ProcessDirectory(dir string, options ProcessOptions) err
 	}
 
 	// Check every output path before writing anything
-	if options.OutputExt == "" {
-		options.OutputExt = DefaultOutputExt
-	}
-	plan, err := planConversions(files, dir, options.OutputDir, options.OutputExt)
+	plan, err := planConversions(files, dir, options)
 	if err != nil {
 		return fmt.Errorf("batch processing '%s': %w", dir, err)
 	}

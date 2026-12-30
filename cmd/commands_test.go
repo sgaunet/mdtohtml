@@ -43,7 +43,7 @@ func runCommandOutput(t *testing.T, args ...string) (string, error) {
 	}
 	preserve(t, &patterns)
 	for _, p := range []*string{
-		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir,
+		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir, &outputTemplate,
 	} {
 		preserve(t, p)
 	}
@@ -307,6 +307,26 @@ func TestBatchCommandErrors(t *testing.T) {
 			wantMsg: "invalid PDF options",
 		},
 		{
+			name:    "unknown output variable",
+			args:    []string{"--output-template", "{title}", docs},
+			wantErr: processor.ErrInvalidOutputTemplate,
+		},
+		{
+			name:    "template with a directory",
+			args:    []string{"--dry-run", "--output-template", "sub/{name}", docs},
+			wantErr: processor.ErrInvalidOutputTemplate,
+		},
+		{
+			name:    "template with a backslash",
+			args:    []string{"--output-template", `sub\{name}`, docs},
+			wantErr: processor.ErrInvalidOutputTemplate,
+		},
+		{
+			name:    "template with a stray brace",
+			args:    []string{"--output-template", "{name}}", docs},
+			wantErr: processor.ErrInvalidOutputTemplate,
+		},
+		{
 			name:    "invalid pattern before a valid one",
 			args:    []string{"-p", "[", "--pattern", "*.md", docs},
 			wantErr: processor.ErrInvalidPattern,
@@ -390,6 +410,13 @@ func TestBatchCommand(t *testing.T) {
 			wantPrefix: "<!DOCTYPE html>",
 			want:       []string{"top.html"},
 			notWant:    []string{"sub/inner.html", "notes.html"},
+		},
+		{
+			name:       "custom PDF names",
+			flags:      []string{"--recursive", "--output-template", "draft-{name}", "--format", "pdf"},
+			wantPrefix: "%PDF-",
+			want:       []string{"draft-top.pdf", "sub/draft-inner.pdf"},
+			notWant:    []string{"top.pdf", "sub/inner.pdf"},
 		},
 		{
 			name:       "recursive",
