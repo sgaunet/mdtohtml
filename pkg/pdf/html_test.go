@@ -3,12 +3,14 @@ package pdf_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -130,10 +132,11 @@ func TestConvert_OtherHTML(t *testing.T) {
 	}
 }
 
-// TestConvert_TaskListSpaces checks that the words of a task are as far from each
+// TestConvert_ListSpaces checks that the words of an item are as far from each
 // other as in a paragraph. The extracted text has spaces even if they touch.
-func TestConvert_TaskListSpaces(t *testing.T) {
-	distance := func(markdown string) float64 {
+func TestConvert_ListSpaces(t *testing.T) {
+	distances := func(t *testing.T, markdown string) [2]float64 {
+		t.Helper()
 		_, page := firstPage(t, markdown, converter.DefaultOptions())
 		spans, err := page.TextSpans()
 		if err != nil {
@@ -146,11 +149,61 @@ func TestConvert_TaskListSpaces(t *testing.T) {
 			}
 			return spans[i].X
 		}
-		return position("bold") - position("done")
+		return [2]float64{position("bold") - position("done"), position("end") - position("bold")}
 	}
-	got, want := distance("- [x] done **bold**\n"), distance("done **bold**\n")
-	if math.Abs(got-want) > 0.01 {
-		t.Errorf("distance between the words = %.2f points, want %.2f", got, want)
+
+	items := map[string]string{
+		"bullet":  "- ",
+		"ordered": "1. ",
+		"nested":  "- parent\n  - ",
+		"task":    "- [x] ",
+		"loose":   "- first\n\n- ",
+	}
+	for _, inline := range []string{"**bold**", "*bold*", "`bold`", "[bold](https://example.com)", "~~bold~~"} {
+		text := "done " + inline + " end\n"
+		want := distances(t, text)
+		for name, marker := range items {
+			t.Run(name+" "+inline, func(t *testing.T) {
+				got := distances(t, marker+text)
+				if math.Abs(got[0]-want[0]) > 0.01 || math.Abs(got[1]-want[1]) > 0.01 {
+					t.Errorf("distances between the words = %.2f points, want %.2f", got, want)
+				}
+			})
+		}
+	}
+}
+
+// TestConvert_ListAcrossPages checks that no text is lost where a page ends. Each
+// list starts on a new page, below an empty block: the heights go from a list that
+// ends with the page to a list that starts on the next one.
+func TestConvert_ListAcrossPages(t *testing.T) {
+	const pageBreak = "<div style=\"page-break-before: always; height: %dpt\"></div>\n\n"
+	lists := map[string]string{
+		"tight":              "- a%[1]d\n- b%[1]d\n- c%[1]d\n",
+		"ordered":            "1. a%[1]d\n2. b%[1]d\n3. c%[1]d\n",
+		"loose":              "- a%[1]d\n\n- b%[1]d\n\n- c%[1]d\n",
+		"task":               "- [x] a%[1]d\n- [ ] b%[1]d\n- [x] c%[1]d\n",
+		"nested":             "- a%[1]d\n  - b%[1]d\n    - c%[1]d\n    - d%[1]d\n  - e%[1]d\n- f%[1]d\n",
+		"wrapped":            "- a%[1]d " + strings.Repeat("word ", 40) + "b%[1]d\n- c%[1]d\n",
+		"longer than a page": "- a%[1]d\n" + strings.Repeat("  - word\n", 60) + "  - b%[1]d\n- c%[1]d\n",
+	}
+	id := regexp.MustCompile(`[a-f]\d+`)
+	for name, list := range lists {
+		t.Run(name, func(t *testing.T) {
+			var markdown strings.Builder
+			for height := 540; height <= 670; height += 3 {
+				fmt.Fprintf(&markdown, pageBreak+list+"\n", height)
+			}
+			want := id.FindAllString(regexp.MustCompile(`<.*>`).ReplaceAllString(markdown.String(), ""), -1)
+
+			var got []string
+			for _, page := range readPages(t, convert(t, markdown.String(), "", pdf.DefaultOptions())) {
+				got = append(got, id.FindAllString(pageText(t, page), -1)...)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("text = %v, want %v", got, want)
+			}
+		})
 	}
 }
 

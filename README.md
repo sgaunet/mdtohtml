@@ -141,6 +141,7 @@ shown instead, and a warning is printed on the standard error. The exit code is 
 
 Some CSS has no effect in a PDF. Code is always in Courier, unless your `font-family` is `!important`, and the
 background of code blocks is always light gray. The checkboxes of task lists are shown as `[x]` and `[ ]`.
+In lists, `list-style-position: inside` has no effect, and `:first-child` does not match the first element of an item.
 
 ### Batch Command
 

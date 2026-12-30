@@ -13,14 +13,19 @@ import (
 
 // Checkboxes as text: folio draws them with characters that its standard fonts do
 // not have. A fixed-width font aligns the texts that follow.
-//
-// The hidden element keeps the spaces around the bold text, the code and the links
-// of the item: folio removes them from the items that only have inline elements.
 const (
-	checkedBox   = hiddenBlock + `<span style="font-family: monospace">[x]</span>`
-	uncheckedBox = hiddenBlock + `<span style="font-family: monospace">[ ]</span>`
-	hiddenBlock  = `<span style="display: none"></span>`
+	checkedBox   = `<span style="font-family: monospace">[x]</span>`
+	uncheckedBox = `<span style="font-family: monospace">[ ]</span>`
 )
+
+// itemStart is an empty block at the start of each list item. Without it, folio:
+//   - removes the spaces around the bold text, the code and the links of an item;
+//   - loses the rest of a nested list at the end of a page;
+//   - loses the first items of a list that starts too low on a page for them.
+//
+// The height is required: folio ignores the empty blocks that do not have one. The
+// name of the tag is not one of HTML, so that the CSS of the user does not apply.
+const itemStart = `<li-start style="height: 0"></li-start>`
 
 // assetFS opens the files that a page refers to, starting from a directory. The
 // names are those of the page: "my%20pic.png?raw=1" is the file "my pic.png".
@@ -50,6 +55,8 @@ func prepareHTML(page string) string {
 				raw = prepareInput(tag, raw)
 			case "img":
 				raw = prepareImage(tag, raw)
+			case "li":
+				raw += itemStart
 			}
 		}
 		out.WriteString(raw)
