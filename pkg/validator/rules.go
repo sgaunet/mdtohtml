@@ -204,20 +204,20 @@ func (d *document) checkTableRow(n *extast.TableRow) {
 	}
 }
 
-// countCells returns the number of cells of a table row. It splits the row as
-// the parser does: a pipe is a separator even in code, unless it is escaped.
+// countCells returns the number of cells of a table row, as GitHub counts them:
+// a pipe ends a cell even in code, unless it is escaped. The parser differs for
+// an empty last cell without a space, as in "| a ||": it leaves it out.
 func countCells(row []byte) int {
-	row = bytes.TrimSpace(row)
-	row = bytes.TrimPrefix(row, []byte{'|'})
-	row = bytes.TrimSuffix(row, []byte{'|'})
-
-	cells := 0
-	for start := 0; start < len(row); cells++ {
-		end := start
-		for end < len(row) && (row[end] != '|' || (end > 0 && row[end-1] == '\\')) {
-			end++
+	row = bytes.TrimPrefix(bytes.TrimSpace(row), []byte{'|'})
+	if len(row) == 0 {
+		return 0
+	}
+	cells := 1
+	// The last character is in the last cell, or is the pipe that ends it.
+	for i, c := range row[:len(row)-1] {
+		if c == '|' && (i == 0 || row[i-1] != '\\') {
+			cells++
 		}
-		start = end + 1
 	}
 	return cells
 }

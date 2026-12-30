@@ -228,9 +228,21 @@ func TestLinter_TableColumns(t *testing.T) {
 		{name: "last cells left out", input: "| a | b | c |\n|---|---|---|\n| 1 |\n1 | 2\n| 1 | 2 |\n"},
 		{name: "heading and break", input: "Title\n---\n\ntext\n\n---\n"},
 		{name: "pipes in the text", input: "a | b\nc | d | e\n"},
+		{name: "empty last header cell", input: "| a ||\n|---|---|\n| 1 | 2 |\n"},
+		{name: "empty last header cell, without outer pipes", input: "a ||\n--|--\n1 | 2\n"},
+		{name: "empty header cell", input: "||\n|---|\n| 1 |\n"},
+		{name: "empty header cells", input: "|||\n|---|---|\n| 1 ||\n"},
+		{name: "escaped pipe at the end", input: "| a | b \\|\n|---|---|\n| 1 | 2 \\|\n"},
 		{
 			name:  "extra cells",
 			input: "| a | b |\n|---|---|\n| 1 | 2 | 3 |\n",
+			want: []validator.Problem{{
+				Line: 3, Column: 1, Rule: rule, Message: "row has 3 cells but the table has 2 columns: the extra cells are not rendered",
+			}},
+		},
+		{
+			name:  "extra empty cell",
+			input: "| a | b |\n|---|---|\n| 1 | 2 ||\n",
 			want: []validator.Problem{{
 				Line: 3, Column: 1, Rule: rule, Message: "row has 3 cells but the table has 2 columns: the extra cells are not rendered",
 			}},
@@ -258,6 +270,20 @@ func TestLinter_TableColumns(t *testing.T) {
 			input: "| a | b |\n|---|---|---|\n| 1 | 2 | 3 |\n",
 			want: []validator.Problem{{
 				Line: 1, Column: 1, Rule: rule, Message: "header has 2 cells but the table has 3 columns",
+			}},
+		},
+		{
+			name:  "extra empty header cell",
+			input: "| a | b ||\n|---|---|\n| 1 | 2 |\n",
+			want: []validator.Problem{{
+				Line: 1, Column: 1, Rule: rule, Message: "header has 3 cells but the table has 2 columns",
+			}},
+		},
+		{
+			name:  "header without cells",
+			input: "|\n|---|\n| 1 |\n",
+			want: []validator.Problem{{
+				Line: 1, Column: 1, Rule: rule, Message: "header has 0 cells but the table has 1 column",
 			}},
 		},
 	})
