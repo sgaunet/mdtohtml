@@ -43,3 +43,24 @@ testcases:
         assertions:
           - result.code ShouldEqual 1
           - result.systemerr ShouldContainSubstring "input path is a directory"
+
+  - name: several files are all validated
+    steps:
+      - type: exec
+        script: '{{.bin}} validate {{.fix}}/simple/*.md'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "headings.md is valid Markdown"
+          - result.systemout ShouldContainSubstring "lists.md is valid Markdown"
+          - result.systemout ShouldContainSubstring "paragraph.md is valid Markdown"
+          - result.systemerr ShouldBeEmpty
+
+  - name: a failure does not stop the validation of the other files
+    steps:
+      - type: exec
+        script: '{{.bin}} validate {{.fix}}/does-not-exist.md {{.fix}}/simple {{.fix}}/simple/headings.md'
+        assertions:
+          - result.code ShouldEqual 1
+          - result.systemout ShouldContainSubstring "headings.md is valid Markdown"
+          - result.systemerr ShouldContainSubstring "input file not found"
+          - result.systemerr ShouldContainSubstring "input path is a directory"

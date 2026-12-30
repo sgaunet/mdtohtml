@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -476,9 +477,31 @@ func TestValidateCommand(t *testing.T) {
 		}
 	})
 
+	other := writeFile(t, filepath.Join(dir, "other.md"), "# Other\n")
+	reports := fmt.Sprintf("✓ %s is valid Markdown\n✓ %s is valid Markdown\n", valid, other)
+
+	t.Run("several files", func(t *testing.T) {
+		got, err := runCommandOutput(t, "validate", valid, other)
+		if err != nil {
+			t.Errorf("unexpected error: %v", err)
+		}
+		if got != reports {
+			t.Errorf("output = %q, want %q", got, reports)
+		}
+	})
+
+	// The failures do not stop the validation, and are all reported.
+	t.Run("several files with failures", func(t *testing.T) {
+		got, err := runCommandOutput(t, "validate", valid, missing, dir, other)
+		errorCase{wantErr: errFileNotFound, wantMsg: missing}.check(t, err)
+		errorCase{wantErr: errNotAFile, wantMsg: dir}.check(t, err)
+		if !strings.HasPrefix(got, reports) {
+			t.Errorf("output = %q, want it to start with %q", got, reports)
+		}
+	})
+
 	tests := []errorCase{
-		{name: "no arguments", args: []string{}, wantMsg: "accepts 1 arg(s), received 0"},
-		{name: "two arguments", args: []string{valid, valid}, wantMsg: "accepts 1 arg(s), received 2"},
+		{name: "no arguments", args: []string{}, wantMsg: "requires at least 1 arg(s), only received 0"},
 		{name: "missing file", args: []string{missing}, wantErr: errFileNotFound, wantMsg: missing},
 		{name: "directory as input", args: []string{dir}, wantErr: errNotAFile, wantMsg: dir},
 	}

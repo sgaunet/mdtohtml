@@ -1,27 +1,29 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 
-	"github.com/spf13/cobra"
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 	"github.com/sgaunet/mdtohtml/pkg/validator"
+	"github.com/spf13/cobra"
 )
 
 var validateCmd = &cobra.Command{
-	Use:   "validate [input.md]",
+	Use:   "validate [input.md]...",
 	Short: "Validate Markdown syntax without converting",
 	Long: `Validate Markdown syntax without generating output.
-This checks if the file can be parsed successfully by the Goldmark processor.`,
-	Args: cobra.ExactArgs(1),
+This checks if the files can be parsed successfully by the Goldmark processor.
+All files are checked, even after a failure.`,
+	Args: cobra.MinimumNArgs(1),
 	RunE: validateMarkdown,
 	Example: `  mdtohtml validate README.md
-  mdtohtml validate document.md`,
+  mdtohtml validate README.md document.md`,
 }
 
 func init() {
 	rootCmd.AddCommand(validateCmd)
-	
+
 	validateCmd.Flags().BoolVar(&smartypants, "smartypants", true,
 		`Convert quotes to curly quotes, -- to en/em-dash, ... to ellipsis`)
 	validateCmd.Flags().BoolVar(&latexdashes, "latexdashes", true,
@@ -30,13 +32,7 @@ func init() {
 		`Convert fractions: 1/2 to ½, 1/4 to ¼, 3/4 to ¾`)
 }
 
-func validateMarkdown(_ *cobra.Command, args []string) error {
-	inputFilePath := args[0]
-
-	if err := validateInputFile(inputFilePath); err != nil {
-		return err
-	}
-
+func validateMarkdown(cmd *cobra.Command, args []string) error {
 	// Create converter with options
 	options := converter.Options{
 		SmartPunctuation: smartypants,
@@ -47,11 +43,24 @@ func validateMarkdown(_ *cobra.Command, args []string) error {
 	conv := converter.NewGoldmarkConverter(options)
 	val := validator.NewGoldmarkValidator(conv)
 
-	// Validate the file
-	if err := val.ValidateFile(inputFilePath); err != nil {
-		return fmt.Errorf("validation failed for %s: %w", inputFilePath, err)
+	// Check all files, to report every failure at once.
+	var errs []error
+	for _, path := range args {
+		if err := validateMarkdownFile(val, path); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "✓ %s is valid Markdown\n", path)
 	}
+	return errors.Join(errs...)
+}
 
-	fmt.Printf("✓ %s is valid Markdown\n", inputFilePath)
+func validateMarkdownFile(val validator.Validator, path string) error {
+	if err := validateInputFile(path); err != nil {
+		return err
+	}
+	if err := val.ValidateFile(path); err != nil {
+		return fmt.Errorf("validation failed for %s: %w", path, err)
+	}
 	return nil
 }
