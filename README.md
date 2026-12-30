@@ -342,6 +342,12 @@ sudo cp mdtohtml /usr/local/bin/
 # Run linter
 task lint
 
+# Run the Go tests
+go test ./...
+
+# Build, then run the integration tests on the binary (needs venom, pinned in mise.toml)
+task integration
+
 # Create snapshot build
 task snapshot
 
