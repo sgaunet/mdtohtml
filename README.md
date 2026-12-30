@@ -427,7 +427,7 @@ There is a docker image to integrate the binary into your own docker image for e
 For example, the Dockerfile should look like :
 
 ```dockerfile
-FROM sgaunet/mdtohtml:latest AS mdtohtml
+FROM ghcr.io/sgaunet/mdtohtml:latest AS mdtohtml
 
 FROM <BASE-IMAGE:VERSION>
 ...
