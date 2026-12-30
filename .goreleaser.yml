@@ -73,7 +73,7 @@ dockers:
     image_templates:
       - "ghcr.io/sgaunet/mdtohtml:latest"
       - "ghcr.io/sgaunet/mdtohtml:{{ .Tag }}"
-    skip_push: true  # Set to false in CI/CD
+    skip_push: false
     dockerfile: Dockerfile
     build_flag_templates:
       - "--label=org.opencontainers.image.created={{.Date}}"
@@ -142,7 +142,7 @@ nfpms:
 
     # Template to your app's homepage.
     # Default is empty.
-    homepage: https://github.com/sgaunetmdtohtml
+    homepage: https://github.com/sgaunet/mdtohtml
 
     # Your app's maintainer (probably you).
     # Default is empty.
@@ -190,7 +190,7 @@ nfpms:
 
     # Template to the path that the binaries should be installed.
     # Defaults to `/usr/bin`.
-    bindir: /usr/local/bin
+    bindir: /usr/bin
 
     # Version Epoch.
     # Default is extracted from `version` if it is semver compatible.
@@ -201,11 +201,6 @@ nfpms:
 
     # Priority.
     priority: extra
-
-    # Makes a meta package - an empty package that contains only supporting files and dependencies.
-    # When set to `true`, the `builds` option is ignored.
-    # Defaults to false.
-    meta: true
 
     # Contents to add to the package.
     # Let GoReleaser automatically add the binary
