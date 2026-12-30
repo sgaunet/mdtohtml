@@ -135,6 +135,9 @@ take precedence over these options. Sides without a margin in the CSS keep the v
 @page :right { @bottom-right { content: counter(page); } }
 ```
 
+Local images are part of the PDF. Their paths start from the directory of the Markdown file, and can lead out of
+it (`../logo.png`). Remote images are not downloaded: their description is shown instead.
+
 Some CSS has no effect in a PDF. Code is always in Courier, unless your `font-family` is `!important`, and the
 background of code blocks is always light gray. The checkboxes of task lists are shown as `[x]` and `[ ]`.
 

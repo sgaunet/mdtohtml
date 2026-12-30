@@ -261,6 +261,14 @@ testcases:
           - result.code ShouldEqual 0
           - result.systemout ShouldContainSubstring "OK"
 
+  - name: PDF has the image of another directory
+    steps:
+      - type: exec
+        script: '{{.bin}} {{.fix}}/images/docs/parent.md {{.out}}/parent.pdf && grep -ac "/Subtype /Image" {{.out}}/parent.pdf'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldEqual "1"
+
   - name: unsafe HTML markdown renders to a valid PDF
     steps:
       - type: exec

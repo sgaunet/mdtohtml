@@ -76,6 +76,9 @@ func (c *Converter) Convert(input []byte) ([]byte, error) {
 }
 
 // ConvertInDir renders PDF bytes with relative assets resolved from dir.
+//
+// As in HTML, the path of an image can lead out of dir ("../logo.png"). The PDF of
+// a Markdown file that you do not trust can have any image that you can read.
 func (c *Converter) ConvertInDir(input []byte, dir string) ([]byte, error) {
 	htmlBytes, err := c.htmlConv.Convert(input)
 	if err != nil {
@@ -96,7 +99,7 @@ func (c *Converter) ConvertInDir(input []byte, dir string) ([]byte, error) {
 
 // ConvertFile reads a Markdown file and writes the PDF to outputPath. The
 // input file's directory is wired into folio's BaseFS so relative image
-// references (e.g. ./img/foo.png) resolve correctly.
+// references (e.g. ./img/foo.png) resolve correctly, see [Converter.ConvertInDir].
 func (c *Converter) ConvertFile(inputPath, outputPath string) error {
 	if err := converter.CheckOutputPath(inputPath, outputPath); err != nil {
 		return fmt.Errorf("writing PDF: %w", err)
@@ -130,16 +133,15 @@ func (c *Converter) ConvertFile(inputPath, outputPath string) error {
 }
 
 // renderPDF runs folio's HTML→PDF stage. The @page rules found in the source
-// HTML take precedence over the page size and margins of the converter. A
-// non-empty basePath is wrapped in os.DirFS so folio resolves relative asset
-// references from the input file's directory; an empty basePath leaves BaseFS
-// nil, so relative references fail (the document must inline its assets).
+// HTML take precedence over the page size and margins of the converter. Relative
+// images start from basePath. If it is empty, they are not found, and the
+// document must inline its images.
 func (c *Converter) renderPDF(htmlStr, basePath string) (*folio.Document, error) {
 	opts := &folioHTML.Options{}
 	if basePath != "" {
-		opts.BaseFS = os.DirFS(basePath)
+		opts.BaseFS = assetFS(basePath)
 	}
-	result, err := folioHTML.ConvertFull(prepareHTML(htmlStr), opts)
+	result, err := folioHTML.ConvertFull(prepareHTML(htmlStr, opts.BaseFS), opts)
 	if err != nil {
 		return nil, fmt.Errorf("HTML to PDF: %w", err)
 	}

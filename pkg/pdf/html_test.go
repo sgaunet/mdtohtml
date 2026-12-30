@@ -2,7 +2,11 @@ package pdf_test
 
 import (
 	"bytes"
+	"image"
+	"image/png"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -145,5 +149,107 @@ func TestConvert_TaskListSpaces(t *testing.T) {
 	got, want := distance("- [x] done **bold**\n"), distance("done **bold**\n")
 	if math.Abs(got-want) > 0.01 {
 		t.Errorf("distance between the words = %.2f points, want %.2f", got, want)
+	}
+}
+
+// writeImage creates a small PNG file, and its directory.
+func writeImage(t *testing.T, path string) {
+	t.Helper()
+	var data bytes.Buffer
+	if err := png.Encode(&data, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestConvert_Images checks that a PDF has the images that a browser finds from
+// the directory of the document.
+func TestConvert_Images(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "docs", "guide")
+	for _, path := range []string{
+		filepath.Join(root, "docs", "up.png"),
+		filepath.Join(root, "top.png"),
+		filepath.Join(dir, "same.png"),
+		filepath.Join(dir, "img", "my pic.png"),
+		filepath.Join(dir, "img", "é.png"),
+		filepath.Join(dir, "img", "100%.png"),
+	} {
+		writeImage(t, path)
+	}
+
+	tests := []struct {
+		name, markdown string
+		images         int
+	}{
+		{"same directory", "![i](same.png)", 1},
+		{"current directory", "![i](./same.png)", 1},
+		{"parent directory", "![i](../up.png)", 1},
+		{"parent of the parent", "![i](../../top.png)", 1},
+		{"through a parent", "![i](img/../../up.png)", 1},
+		{"space", "![i](<img/my pic.png>)", 1},
+		{"encoded space", "![i](img/my%20pic.png)", 1},
+		{"accent", "![i](img/é.png)", 1},
+		{"percent sign", "![i](img/100%25.png)", 1},
+		{"query", "![i](same.png?raw=1)", 1},
+		{"reference", "![i][ref]\n\n[ref]: ../up.png", 1},
+		{"raw HTML", `<img src="../up.png" width="20">`, 1},
+		{"raw HTML with a space", `<p align="center"><IMG alt=i src='img/my pic.png'/></p>`, 1},
+		{"invalid encoding", `<img alt="i" src="img/100%.png">`, 1},
+		{"several", "![i](../up.png) ![i](same.png)", 2},
+		{"missing", "![description](../missing.png)", 0},
+		{"remote", "![description](https://example.invalid/../up.png)", 0},
+		{"directory", "![description](../guide)", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newConv(t)
+			in, out := filepath.Join(dir, "in.md"), filepath.Join(t.TempDir(), "out.pdf")
+			if err := os.WriteFile(in, []byte(tt.markdown), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.ConvertFile(in, out); err != nil {
+				t.Fatalf("ConvertFile: %v", err)
+			}
+			file, err := os.ReadFile(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := c.ConvertInDir([]byte(tt.markdown), dir)
+			if err != nil {
+				t.Fatalf("ConvertInDir: %v", err)
+			}
+			for method, pdf := range map[string][]byte{"ConvertFile": file, "ConvertInDir": data} {
+				page := readPages(t, pdf)[0]
+				images, err := page.ImageRefs()
+				if err != nil {
+					t.Fatalf("%s: reading the images: %v", method, err)
+				}
+				if len(images) != tt.images {
+					t.Errorf("%s: %d images, want %d", method, len(images), tt.images)
+				}
+				if text := pageText(t, page); tt.images == 0 && !strings.Contains(text, "description") {
+					t.Errorf("%s: text = %q, without the description of the image", method, text)
+				}
+			}
+		})
+	}
+}
+
+// TestConvert_MissingImageText checks that an image without a description is
+// replaced by its path, as it is in the document.
+func TestConvert_MissingImageText(t *testing.T) {
+	data, err := newConv(t).ConvertInDir([]byte("![](../missing.png)"), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "[image: ../missing.png]"
+	if text := pageText(t, readPages(t, data)[0]); !strings.Contains(text, want) {
+		t.Errorf("text = %q, want %q", text, want)
 	}
 }
