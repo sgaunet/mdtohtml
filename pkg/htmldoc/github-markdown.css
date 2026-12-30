@@ -89,7 +89,6 @@ body strong {
 }
 
 body h1 {
-  font-size: 2em;
   margin: .67em 0;
 }
 
@@ -203,21 +202,9 @@ body h6 {
   margin-bottom: 0;
 }
 
-body h1 {
-  font-size: 32px;
-}
-
 body h1,
 body h2 {
   font-weight: 600;
-}
-
-body h2 {
-  font-size: 24px;
-}
-
-body h3 {
-  font-size: 20px;
 }
 
 body h3,
@@ -225,21 +212,9 @@ body h4 {
   font-weight: 600;
 }
 
-body h4 {
-  font-size: 16px;
-}
-
-body h5 {
-  font-size: 14px;
-}
-
 body h5,
 body h6 {
   font-weight: 600;
-}
-
-body h6 {
-  font-size: 12px;
 }
 
 body p {
@@ -277,7 +252,6 @@ body dd {
 body code,
 body pre {
   font-family: SFMono-Regular,Consolas,Liberation Mono,Menlo,monospace;
-  font-size: 12px;
 }
 
 body pre {

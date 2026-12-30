@@ -37,6 +37,21 @@ body pre > code {
 }
 `
 
+// pdfFontSizeCSS sets the sizes that the "em" and "%" of the default CSS start from.
+// folio applies them to the size that the element already has, not to that of its
+// parent, and gives its own sizes to the headings. The rules of the default CSS, such
+// as "body h1", have a higher specificity: they apply after these.
+//
+// The code blocks are smaller than in HTML: 80 characters fit on a line of an A4 page.
+const pdfFontSizeCSS = `
+h1, h2, h3, h4, h5, h6 {
+  font-size: 1rem;
+}
+pre {
+  font-size: 9pt;
+}
+`
+
 // Converter renders Markdown directly to PDF. It satisfies converter.Converter
 // so it can be plugged into the existing batch processor without any changes
 // to the file-walking or path logic.
@@ -59,6 +74,9 @@ func New(opts converter.Options, pdfOpts Options) (*Converter, error) {
 		opts.AdditionalCSS = pdfFontOverrideCSS
 	} else {
 		opts.AdditionalCSS = opts.AdditionalCSS + "\n" + pdfFontOverrideCSS
+	}
+	if opts.CSSSource == "" { // it would replace the sizes of another CSS
+		opts.AdditionalCSS += pdfFontSizeCSS
 	}
 	return &Converter{
 		htmlConv: converter.NewCompleteConverter(opts),

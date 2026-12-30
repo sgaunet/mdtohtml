@@ -97,6 +97,55 @@ func TestConvert_CodeFont(t *testing.T) {
 	}
 }
 
+// TestConvert_FontSizes checks the sizes of the text, in points. They are those of
+// the HTML page (1px is 0.75pt), except for the code blocks, which are smaller.
+func TestConvert_FontSizes(t *testing.T) {
+	const markdown = "# h1 `inOne`\n\n## h2 `inTwo`\n\n### h3\n\n#### h4\n\n##### h5\n\n###### h6\n\n" +
+		"done `inText`\n\n- `inItem`\n\n> `inQuote`\n\n| `inHeader` |\n|---|\n| `inCell` |\n\n```\nblock\n```\n"
+
+	tests := []struct {
+		name string
+		set  func(*converter.Options)
+		want map[string]float64
+	}{
+		{"default CSS", func(*converter.Options) {}, map[string]float64{
+			"h1": 24, "h2": 18, "h3": 15, "h4": 12, "h5": 10.5, "h6": 10.2, "done": 12,
+			"inOne": 20.4, "inTwo": 15.3,
+			"inText": 10.2, "inItem": 10.2, "inQuote": 10.2, "inHeader": 10.2, "inCell": 10.2,
+			"block": 7.65,
+		}},
+		{"smaller text", func(o *converter.Options) {
+			o.AdditionalCSS = "body { font-size: 12px; }"
+		}, map[string]float64{"done": 9, "inText": 7.65, "inItem": 7.65, "block": 7.65}},
+		{"sizes of the user", func(o *converter.Options) {
+			o.AdditionalCSS = "body h1 { font-size: 20px; } body code { font-size: 14px; } body pre { font-size: 16px; }"
+		}, map[string]float64{"h1": 15, "h2": 18, "inOne": 10.5, "inText": 10.5, "block": 12}},
+		{"instead of the default CSS", func(o *converter.Options) {
+			o.CSSSource = "h1 { font-size: 20px; } code { font-size: 50%; } pre { font-size: 16px; }"
+		}, map[string]float64{"h1": 15, "h2": 18, "inOne": 7.5, "inText": 6, "block": 12}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			opts := converter.DefaultOptions()
+			tt.set(&opts)
+			_, page := firstPage(t, markdown, opts)
+			spans, err := page.TextSpans()
+			if err != nil {
+				t.Fatalf("reading the text: %v", err)
+			}
+			got := map[string]float64{}
+			for _, span := range spans {
+				got[strings.TrimSpace(span.Text)] = span.Height
+			}
+			for word, want := range tt.want {
+				if size, ok := got[word]; !ok || math.Abs(size-want) > 0.01 {
+					t.Errorf("size of %q = %.2f, want %.2f", word, size, want)
+				}
+			}
+		})
+	}
+}
+
 // TestConvert_TaskList checks that the state of a task is readable, on the line
 // of its text.
 func TestConvert_TaskList(t *testing.T) {

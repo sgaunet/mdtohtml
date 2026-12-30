@@ -143,6 +143,10 @@ Some CSS has no effect in a PDF. Code is always in Courier, unless your `font-fa
 background of code blocks is always light gray. The checkboxes of task lists are shown as `[x]` and `[ ]`.
 In lists, `list-style-position: inside` has no effect, and `:first-child` does not match the first element of an item.
 
+With the default CSS, code blocks are smaller than in HTML, so that 80 characters fit on a line of an A4 page. In your
+CSS, set a `font-size` in `px`, `pt` or `rem`: `em` and `%` apply to the size that the element already has, such as
+24pt for an `h1`, and not to that of its parent.
+
 ### Batch Command
 
 Convert multiple Markdown files at once:
