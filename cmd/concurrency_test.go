@@ -1,10 +1,15 @@
 package cmd
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/carlos7ags/folio/reader"
 )
 
 func TestBatchConcurrency(t *testing.T) {
@@ -50,6 +55,45 @@ func TestBatchInvalidConcurrency(t *testing.T) {
 				t.Fatalf("expected a concurrency error, got %v", err)
 			}
 			assertNotExist(t, out)
+		})
+	}
+}
+
+// TestBatchPDFImages checks that relative images are found whatever the
+// concurrency. A missing image is not an error: the PDF has its description.
+func TestBatchPDFImages(t *testing.T) {
+	var dot bytes.Buffer
+	if err := png.Encode(&dot, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"1", "2"} {
+		t.Run("concurrency "+n, func(t *testing.T) {
+			dir, out := t.TempDir(), t.TempDir()
+			writeFile(t, filepath.Join(dir, "img", "dot.png"), dot.String())
+			for _, name := range []string{"a.md", "b.md"} {
+				writeFile(t, filepath.Join(dir, name), "![dot](img/dot.png)\n")
+			}
+			if err := runCommand(t, "batch", dir, "-o", out, "--format", "pdf",
+				"--concurrency", n, "--quiet"); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"a.pdf", "b.pdf"} {
+				doc, err := reader.Parse([]byte(readFile(t, filepath.Join(out, name))))
+				if err != nil {
+					t.Fatalf("reading %s: %v", name, err)
+				}
+				page, err := doc.Page(0)
+				if err != nil {
+					t.Fatalf("reading the page of %s: %v", name, err)
+				}
+				images, err := page.ImageRefs()
+				if err != nil {
+					t.Fatalf("reading the images of %s: %v", name, err)
+				}
+				if len(images) != 1 {
+					t.Errorf("%s has %d images, want 1", name, len(images))
+				}
+			}
 		})
 	}
 }

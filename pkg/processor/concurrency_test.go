@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,5 +80,108 @@ func TestConcurrentOutputCollision(t *testing.T) {
 	}
 	if !slices.Equal(progress, []int{0, 1}) {
 		t.Errorf("unexpected progress: %v", progress)
+	}
+}
+
+var errBadInput = errors.New("bad input")
+
+// lastFirstConverter finishes a.md only once c.md is rendered, and fails on the
+// content "bad".
+type lastFirstConverter struct {
+	converter.Converter
+	last chan struct{}
+}
+
+func (c *lastFirstConverter) Convert(input []byte) ([]byte, error) {
+	switch string(input) {
+	case "a.md":
+		select {
+		case <-c.last:
+		case <-time.After(5 * time.Second):
+			return nil, errors.New("timed out waiting for c.md")
+		}
+	case "c.md":
+		close(c.last)
+	case "bad":
+		return nil, errBadInput
+	}
+	return input, nil
+}
+
+// TestConcurrentFailure checks that a batch stops at the first file that fails,
+// in plan order: c.md is rendered before anything is written, but not saved.
+func TestConcurrentFailure(t *testing.T) {
+	tests := []struct {
+		name    string
+		breakB  func(t *testing.T, input, output string)
+		wantErr error // optional
+	}{
+		{
+			name: "read",
+			breakB: func(t *testing.T, input, _ string) {
+				t.Helper()
+				if err := os.Remove(input); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("missing", input); err != nil {
+					t.Skipf("cannot create symbolic links: %v", err)
+				}
+			},
+			wantErr: os.ErrNotExist,
+		},
+		{
+			name: "conversion",
+			breakB: func(t *testing.T, input, _ string) {
+				t.Helper()
+				if err := os.WriteFile(input, []byte("bad"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			wantErr: errBadInput,
+		},
+		{
+			name: "write",
+			breakB: func(t *testing.T, _, output string) {
+				t.Helper()
+				if err := os.Mkdir(output, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in, out := t.TempDir(), t.TempDir()
+			writeInputs(t, in, "a.md", "b.md", "c.md")
+			untouched := filepath.Join(out, "c.html")
+			if err := os.WriteFile(untouched, []byte("previous"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			input := filepath.Join(in, "b.md")
+			tt.breakB(t, input, filepath.Join(out, "b.html"))
+
+			var progress []int
+			p := processor.NewFileProcessor(&lastFirstConverter{
+				Converter: converter.NewCompleteConverter(converter.DefaultOptions()),
+				last:      make(chan struct{}),
+			})
+			err := p.ProcessDirectory(in, processor.ProcessOptions{
+				Pattern: "*.md", OutputDir: out, Concurrency: 3,
+				OnProgress: func(done, _ int) { progress = append(progress, done) },
+			})
+
+			if err == nil || !strings.Contains(err.Error(), "'"+input+"'") {
+				t.Errorf("error = %v, want it to name '%s'", err, input)
+			}
+			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
+				t.Errorf("error = %v, want wrapping %v", err, tt.wantErr)
+			}
+			assertContains(t, filepath.Join(out, "a.html"), "a.md")
+			assertContains(t, untouched, "previous")
+			if !slices.Equal(progress, []int{0, 1}) {
+				t.Errorf("progress = %v, want [0 1]", progress)
+			}
+		})
 	}
 }

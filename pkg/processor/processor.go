@@ -55,8 +55,20 @@ type ProcessOptions struct {
 	OutputExt string
 
 	// Concurrency limits the number of files rendered at once. Values below
-	// two use sequential ConvertFile calls. Higher values require a converter
-	// safe for concurrent Convert calls. Writes and progress stay in plan order.
+	// two convert one file at a time with the ConvertFile method of the
+	// converter.
+	//
+	// Higher values never call ConvertFile: the processor calls Convert, and
+	// writes the result itself. If the converter has a method
+	// ConvertInDir(input []byte, dir string) ([]byte, error), like the PDF
+	// converter, it is called instead of Convert, with the directory of the
+	// input file. The method called must be safe for concurrent use.
+	//
+	// A type that wraps or embeds the PDF converter must define ConvertInDir
+	// itself. Otherwise a wrapper loses the relative images, and the Convert
+	// method of an embedding type is not called.
+	//
+	// Writes and progress stay in plan order.
 	Concurrency int
 
 	// Preview, when non-nil, receives the planned conversions instead of
