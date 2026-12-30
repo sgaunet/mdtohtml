@@ -136,7 +136,7 @@ take precedence over these options. Sides without a margin in the CSS keep the v
 ```
 
 Some CSS has no effect in a PDF. Code is always in Courier, unless your `font-family` is `!important`, and the
-background of code blocks is always light gray.
+background of code blocks is always light gray. The checkboxes of task lists are shown as `[x]` and `[ ]`.
 
 ### Batch Command
 

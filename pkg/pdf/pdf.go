@@ -139,7 +139,7 @@ func (c *Converter) renderPDF(htmlStr, basePath string) (*folio.Document, error)
 	if basePath != "" {
 		opts.BaseFS = os.DirFS(basePath)
 	}
-	result, err := folioHTML.ConvertFull(htmlStr, opts)
+	result, err := folioHTML.ConvertFull(prepareHTML(htmlStr), opts)
 	if err != nil {
 		return nil, fmt.Errorf("HTML to PDF: %w", err)
 	}

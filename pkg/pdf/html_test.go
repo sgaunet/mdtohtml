@@ -2,6 +2,9 @@ package pdf_test
 
 import (
 	"bytes"
+	"math"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/carlos7ags/folio/reader"
@@ -83,5 +86,64 @@ func TestConvert_CodeFont(t *testing.T) {
 				t.Error("the code is not in Courier")
 			}
 		})
+	}
+}
+
+// TestConvert_TaskList checks that the state of a task is readable, on the line
+// of its text.
+func TestConvert_TaskList(t *testing.T) {
+	tests := map[string]string{
+		"tight list": "- [x] done\n- [ ] todo\n  - [x] nested\n",
+		"loose list": "- [x] done\n\n- [ ] todo\n\n  - [x] nested\n",
+		"raw HTML": `<ul><li><INPUT type="CheckBox" checked> done</li><li><input type=checkbox /> todo</li>` +
+			`<li><input checked type='checkbox'> nested</li></ul>`,
+	}
+	for name, markdown := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, page := firstPage(t, markdown, converter.DefaultOptions())
+			text := pageText(t, page)
+			for _, want := range []string{"[x] done", "[ ] todo", "[x] nested"} {
+				if !strings.Contains(text, want) {
+					t.Errorf("text = %q, want it to contain %q", text, want)
+				}
+			}
+			if strings.Contains(text, "?") {
+				t.Errorf("text = %q, with a character missing from the font", text)
+			}
+		})
+	}
+}
+
+// TestConvert_OtherHTML checks that the rest of the page is left as it is.
+func TestConvert_OtherHTML(t *testing.T) {
+	const markdown = "`<input type=\"checkbox\">` &amp; &lt;b&gt; <!-- <input type=\"checkbox\"> --> 1 < 2 <u>é</u>\n"
+	_, page := firstPage(t, markdown, converter.DefaultOptions())
+	const want = `<input type="checkbox"> & <b> 1 < 2 é`
+	if text := strings.Join(strings.Fields(pageText(t, page)), " "); text != want {
+		t.Errorf("text = %q, want %q", text, want)
+	}
+}
+
+// TestConvert_TaskListSpaces checks that the words of a task are as far from each
+// other as in a paragraph. The extracted text has spaces even if they touch.
+func TestConvert_TaskListSpaces(t *testing.T) {
+	distance := func(markdown string) float64 {
+		_, page := firstPage(t, markdown, converter.DefaultOptions())
+		spans, err := page.TextSpans()
+		if err != nil {
+			t.Fatalf("reading the text: %v", err)
+		}
+		position := func(word string) float64 {
+			i := slices.IndexFunc(spans, func(s reader.TextSpan) bool { return strings.TrimSpace(s.Text) == word })
+			if i < 0 {
+				t.Fatalf("no word %q in %+v", word, spans)
+			}
+			return spans[i].X
+		}
+		return position("bold") - position("done")
+	}
+	got, want := distance("- [x] done **bold**\n"), distance("done **bold**\n")
+	if math.Abs(got-want) > 0.01 {
+		t.Errorf("distance between the words = %.2f points, want %.2f", got, want)
 	}
 }
