@@ -115,10 +115,12 @@ func batchConvert(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	conv, err := buildConverter(options, format, pageSize, marginFlag)
+	var missing missingImages
+	conv, err := buildConverter(options, format, pageSize, marginFlag, &missing)
 	if err != nil {
 		return err
 	}
+	defer missing.report(cmd.ErrOrStderr()) // after the progress count
 	proc := processor.NewFileProcessor(conv)
 
 	processOptions := processor.ProcessOptions{

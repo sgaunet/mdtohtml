@@ -135,6 +135,18 @@ take precedence over these options. Sides without a margin in the CSS keep the v
 @page :right { @bottom-right { content: counter(page); } }
 ```
 
+Local images are part of the PDF. Their paths start from the directory of the Markdown file, and can lead out of
+it (`../logo.png`). Remote images are not downloaded. For each image that is not in the PDF, its description is
+shown instead, and a warning is printed on the standard error. The exit code is still 0.
+
+Some CSS has no effect in a PDF. Code is always in Courier, unless your `font-family` is `!important`, and the
+background of code blocks is always light gray. The checkboxes of task lists are shown as `[x]` and `[ ]`.
+In lists, `list-style-position: inside` has no effect, and `:first-child` does not match the first element of an item.
+
+With the default CSS, code blocks are smaller than in HTML, so that 80 characters fit on a line of an A4 page. In your
+CSS, set a `font-size` in `px`, `pt` or `rem`: `em` and `%` apply to the size that the element already has, such as
+24pt for an `h1`, and not to that of its parent.
+
 ### Batch Command
 
 Convert multiple Markdown files at once:
@@ -180,7 +192,7 @@ mdtohtml batch ./docs --out-dir ./html --smartypants=false
 - `--progress` - Show a count instead of individual file names. For 103 files it starts at
   `Converting 0/103` and advances after each successful conversion. The count updates in place
   in a terminal, or on a new line for each update in a pipe or log. The final summary is unchanged.
-- `-q, --quiet` - Suppress conversion messages. Errors and `--dry-run` output remain visible.
+- `-q, --quiet` - Suppress conversion messages. Errors, warnings and `--dry-run` output remain visible.
   This flag is mutually exclusive with `--progress`.
 - `--dry-run` - List the matching inputs and their output paths without creating directories,
   converting files, or loading the template and the local or remote CSS. It stops with an

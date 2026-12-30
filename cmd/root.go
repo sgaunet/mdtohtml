@@ -79,7 +79,7 @@ func init() {
 `)
 }
 
-func convert(_ *cobra.Command, args []string) error {
+func convert(cmd *cobra.Command, args []string) error {
 	inputFilePath := args[0]
 	outputFilePath := args[1]
 
@@ -101,6 +101,7 @@ func convert(_ *cobra.Command, args []string) error {
 		return err
 	}
 	return runConversion(
+		cmd.ErrOrStderr(),
 		inputFilePath, outputFilePath,
 		smartypants, latexdashes, fractions, safeMode, page,
 		format, pageSize, marginFlag,

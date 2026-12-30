@@ -261,6 +261,30 @@ testcases:
           - result.code ShouldEqual 0
           - result.systemout ShouldContainSubstring "OK"
 
+  - name: PDF has the image of another directory
+    steps:
+      - type: exec
+        script: '{{.bin}} {{.fix}}/images/docs/parent.md {{.out}}/parent.pdf && grep -ac "/Subtype /Image" {{.out}}/parent.pdf'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldEqual "1"
+
+  - name: missing images are warnings
+    steps:
+      - type: exec
+        script: 'mkdir -p {{.out}}/missing && echo "![x](https://example.invalid/x.png) ![y](../y.png)" > {{.out}}/missing/in.md && {{.bin}} {{.out}}/missing/in.md {{.out}}/missing.pdf'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldBeEmpty
+          - result.systemerr ShouldContainSubstring "remote images are not downloaded"
+          - result.systemerr ShouldContainSubstring "../y.png"
+      - type: exec
+        script: '{{.bin}} batch {{.out}}/missing --out-dir {{.out}}/missing --format pdf --quiet --concurrency 2'
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldBeEmpty
+          - result.systemerr ShouldContainSubstring "../y.png"
+
   - name: unsafe HTML markdown renders to a valid PDF
     steps:
       - type: exec

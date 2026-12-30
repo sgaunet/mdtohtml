@@ -47,6 +47,15 @@ type Options struct {
 
 	// Margins are the page margins. An @page CSS rule can override each side.
 	Margins Margins
+
+	// OnMissingImage, if set, is called for each image that is not in the PDF,
+	// which has its description instead: a remote image, or a file that cannot be
+	// read. It is not an error of the conversion.
+	//
+	// inputPath is the Markdown file, or is empty for Convert, and src is the image
+	// as in the page. An image can be reported several times. The function must be
+	// safe for concurrent use if the converter is used concurrently.
+	OnMissingImage func(inputPath, src string, err error)
 }
 
 // DefaultOptions returns sensible PDF defaults (A4, 1.25 inch margins).

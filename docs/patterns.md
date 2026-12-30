@@ -40,5 +40,5 @@ Check how GitHub renders the document: it can differ from Goldmark.
 
 1. Implement `Convert` and `ConvertFile`. `ConvertFile` starts with `converter.CheckOutputPath`.
 2. Make `Convert` safe for concurrent use. Batches with `Concurrency` above 1 never call `ConvertFile`.
-3. Add `ConvertInDir(input []byte, dir string) ([]byte, error)` if the output depends on the directory of the input, as for the images of a PDF.
+3. Add `ConvertInput(input []byte, inputPath string) ([]byte, error)` if the output depends on the path of the input, as for the images of a PDF.
 4. Select it in `buildConverter` (`cmd/convert.go`), and add the format to `resolveFormat` and `extForFormat` (`cmd/helpers.go`).
