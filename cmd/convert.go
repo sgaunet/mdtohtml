@@ -4,20 +4,45 @@ import (
 	"fmt"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
+	"github.com/sgaunet/mdtohtml/pkg/htmldoc"
 	"github.com/sgaunet/mdtohtml/pkg/pdf"
 )
 
-// cssOptions groups the CSS-related flags for runConversion.
-type cssOptions struct {
-	source     string
-	additional string
-	noCSS      bool
+// pageOptions groups what the flags about the page and its CSS lead to.
+type pageOptions struct {
+	cssSource     string
+	additionalCSS string
+	noCSS         bool
+	template      *htmldoc.CustomTemplate // nil for the default page
+}
+
+// resolvePageOptions loads the template and the CSS given by the flags.
+func resolvePageOptions() (pageOptions, error) {
+	page := pageOptions{noCSS: noCSS}
+	if templateFile != "" {
+		tmpl, err := readTemplateFile(templateFile)
+		if err != nil {
+			return pageOptions{}, err
+		}
+		withCSS := cssFile != "" || cssURL != "" || additionalCSSFile != ""
+		if withCSS && !noCSS && !tmpl.UsesCSS() {
+			return pageOptions{}, fmt.Errorf("%w: %s", errTemplateWithoutCSS, templateFile)
+		}
+		page.template = tmpl
+	}
+
+	var err error
+	page.cssSource, page.additionalCSS, err = resolveCSSOptions(cssFile, cssURL, additionalCSSFile, noCSS)
+	if err != nil {
+		return pageOptions{}, err
+	}
+	return page, nil
 }
 
 func runConversion(
 	inputFilePath, outputFilePath string,
 	smartypants, latexdashes, fractions, safeMode bool,
-	css cssOptions,
+	page pageOptions,
 	format, pageSize, margin string,
 ) error {
 	options := converter.Options{
@@ -25,9 +50,10 @@ func runConversion(
 		LaTeXDashes:      latexdashes,
 		Fractions:        fractions,
 		SafeMode:         safeMode,
-		CSSSource:        css.source,
-		AdditionalCSS:    css.additional,
-		NoCSS:            css.noCSS,
+		CSSSource:        page.cssSource,
+		AdditionalCSS:    page.additionalCSS,
+		NoCSS:            page.noCSS,
+		Template:         page.template,
 	}
 
 	conv, err := buildConverter(options, format, pageSize, margin)

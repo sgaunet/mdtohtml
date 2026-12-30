@@ -251,3 +251,61 @@ func TestProcessDirectory_TemplateDate(t *testing.T) {
 	}
 	t.Errorf("expected the same date on both outputs, got %v", got)
 }
+
+// TestProcessDirectory_Protected checks that a batch does not replace a protected
+// file, even through a link, and finds out before converting anything.
+func TestProcessDirectory_Protected(t *testing.T) {
+	setup := func(t *testing.T) (string, string, processor.ProcessOptions) {
+		t.Helper()
+		input, output := t.TempDir(), t.TempDir()
+		writeInputs(t, input, "a.md", "page.md")
+		writeInputs(t, output, "page.html")
+		return input, output, processor.ProcessOptions{OutputDir: output, Pattern: "*.md"}
+	}
+	check := func(t *testing.T, input, output string, options processor.ProcessOptions) {
+		t.Helper()
+		before := listOutputs(t, output)
+		err := newProcessor().ProcessDirectory(input, options)
+		assertCollision(t, err, filepath.Join(input, "page.md"), filepath.Join(output, "page.html"), options.Protected[0])
+		if got := listOutputs(t, output); !slices.Equal(got, before) {
+			t.Errorf("output files = %v, want %v", got, before)
+		}
+		assertContains(t, filepath.Join(output, "page.html"), "page.html")
+	}
+
+	t.Run("same path", func(t *testing.T) {
+		input, output, options := setup(t)
+		options.Protected = []string{filepath.Join(output, "page.html")}
+		check(t, input, output, options)
+	})
+
+	t.Run("preview", func(t *testing.T) {
+		input, output, options := setup(t)
+		options.Protected = []string{filepath.Join(output, "page.html")}
+		var preview strings.Builder
+		options.Preview = &preview
+		check(t, input, output, options)
+		if preview.Len() > 0 {
+			t.Errorf("preview = %q, want nothing", preview.String())
+		}
+	})
+
+	t.Run("link to the output", func(t *testing.T) {
+		input, output, options := setup(t)
+		link := filepath.Join(t.TempDir(), "link.html")
+		if err := os.Symlink(filepath.Join(output, "page.html"), link); err != nil {
+			t.Skipf("cannot create symbolic links: %v", err)
+		}
+		options.Protected = []string{link}
+		check(t, input, output, options)
+	})
+
+	t.Run("files that are not outputs", func(t *testing.T) {
+		input, output, options := setup(t)
+		options.Protected = []string{"", filepath.Join(output, "missing.html"), filepath.Join(input, "a.md")}
+		if err := newProcessor().ProcessDirectory(input, options); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		assertContains(t, filepath.Join(output, "page.html"), "<p>page.md</p>")
+	})
+}

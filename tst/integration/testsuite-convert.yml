@@ -139,6 +139,33 @@ testcases:
           - result.systemout ShouldContainSubstring "#abcdef"
           - result.systemout ShouldContainSubstring "octicon"
 
+  - name: --template replaces the page and gets the CSS
+    steps:
+      - type: exec
+        script: '{{.bin}} --template={{.fix}}/template/page.html --css-file={{.fix}}/css/custom.css {{.fix}}/simple/headings.md {{.out}}/template.html'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: 'cat {{.out}}/template.html'
+        assertions:
+          - result.systemout ShouldContainSubstring "<title>Heading Level One - Docs</title>"
+          - result.systemout ShouldContainSubstring "<header>Custom header</header>"
+          - result.systemout ShouldContainSubstring "<main><h1"
+          - result.systemout ShouldContainSubstring "#abcdef"
+          - result.systemout ShouldNotContainSubstring "octicon"
+
+  - name: --template without a place for the CSS adds none
+    steps:
+      - type: exec
+        script: '{{.bin}} convert --template={{.fix}}/template/plain.html {{.fix}}/simple/headings.md {{.out}}/plain.html'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: 'cat {{.out}}/plain.html'
+        assertions:
+          - result.systemout ShouldContainSubstring "<main><h1"
+          - result.systemout ShouldNotContainSubstring "<style>"
+
   - name: --safe-mode strips raw script and iframe tags
     steps:
       - type: exec

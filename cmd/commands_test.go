@@ -45,7 +45,7 @@ func runCommandOutput(t *testing.T, args ...string) (string, error) {
 	preserve(t, &concurrency)
 	preserve(t, &patterns)
 	for _, p := range []*string{
-		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir, &outputTemplate, &reportFormat,
+		&cssFile, &cssURL, &additionalCSSFile, &outputFormat, &pageSize, &marginFlag, &outputDir, &outputTemplate, &reportFormat, &templateFile,
 	} {
 		preserve(t, p)
 	}
@@ -684,6 +684,7 @@ func TestHelpExamples(t *testing.T) {
 				for _, name := range []string{"README.md", "input.md", "document.md", "docs/a.md"} {
 					writeFile(t, filepath.Join(dir, filepath.FromSlash(name)), "# Title\n")
 				}
+				writeFile(t, filepath.Join(dir, "page.html"), pageTemplate)
 				t.Chdir(dir)
 
 				// The quotes only protect the patterns from the shell.

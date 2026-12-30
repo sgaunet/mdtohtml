@@ -11,6 +11,7 @@ import (
 	"github.com/carlos7ags/folio/reader"
 
 	"github.com/sgaunet/mdtohtml/pkg/converter"
+	"github.com/sgaunet/mdtohtml/pkg/htmldoc"
 	"github.com/sgaunet/mdtohtml/pkg/pdf"
 )
 
@@ -207,5 +208,49 @@ func TestConvert_HonoursCustomMargin(t *testing.T) {
 	}
 	if !bytes.HasPrefix(out, []byte("%PDF-")) {
 		t.Fatal("output is not a PDF")
+	}
+}
+
+// TestConvert_Template checks that the PDF has the text and the CSS of a custom page.
+func TestConvert_Template(t *testing.T) {
+	tmpl, err := htmldoc.ParseTemplate("page.html",
+		"<html><head><title>Doc: {{.Title}}</title><style>{{.CSS}}</style></head>"+
+			"<body><p>Confidential</p>{{.Content}}</body></html>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := converter.DefaultOptions()
+	opts.Template = tmpl
+	opts.AdditionalCSS = "@page { size: letter; }"
+	c, err := pdf.New(opts, pdf.DefaultOptions())
+	if err != nil {
+		t.Fatalf("pdf.New: %v", err)
+	}
+	out, err := c.Convert([]byte("# Title\n\nbody"))
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	doc, err := reader.Parse(out)
+	if err != nil {
+		t.Fatalf("reading the PDF: %v", err)
+	}
+	if title, _, _, _, _ := doc.Info(); title != "Doc: Title" {
+		t.Errorf("title = %q, want %q", title, "Doc: Title")
+	}
+	page, err := doc.Page(0)
+	if err != nil {
+		t.Fatalf("reading the page: %v", err)
+	}
+	if page.Width != 612 {
+		t.Errorf("page width = %v, want 612: the CSS is missing", page.Width)
+	}
+	text, err := page.ExtractText()
+	if err != nil {
+		t.Fatalf("reading the text: %v", err)
+	}
+	for _, want := range []string{"Confidential", "body"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("text = %q, want it to contain %q", text, want)
+		}
 	}
 }

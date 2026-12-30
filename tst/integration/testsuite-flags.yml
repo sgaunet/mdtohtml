@@ -39,6 +39,7 @@ testcases:
           - result.systemout ShouldContainSubstring "--out-dir"
           - result.systemout ShouldContainSubstring "--pattern"
           - result.systemout ShouldContainSubstring "--recursive"
+          - result.systemout ShouldContainSubstring "--template"
 
   - name: convert --help describes core flags
     steps:
@@ -48,6 +49,7 @@ testcases:
           - result.code ShouldEqual 0
           - result.systemout ShouldContainSubstring "smartypants"
           - result.systemout ShouldContainSubstring "css-file"
+          - result.systemout ShouldContainSubstring "--template"
 
   - name: validate --help describes validate flags only
     steps:

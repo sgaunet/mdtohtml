@@ -37,6 +37,11 @@ func NewGitHubTemplateWithAdditionalCSS(additional string) *GitHubTemplate {
 	}
 }
 
+// CSS returns the stylesheet that InjectCSS adds by default.
+func (t *GitHubTemplate) CSS() string {
+	return t.css
+}
+
 // Wrap wraps HTML content with a complete HTML document structure.
 //
 // The content is inserted as is, but the title is plain text: it is escaped.

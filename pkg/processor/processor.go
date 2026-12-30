@@ -71,6 +71,11 @@ type ProcessOptions struct {
 	// Writes and progress stay in plan order.
 	Concurrency int
 
+	// Protected lists other files that the batch must not overwrite, such as an
+	// HTML template. ErrOutputCollision is returned, before converting anything,
+	// if an output is one of them. Files that do not exist are ignored.
+	Protected []string
+
 	// Preview, when non-nil, receives the planned conversions instead of
 	// creating directories or converting files.
 	Preview io.Writer

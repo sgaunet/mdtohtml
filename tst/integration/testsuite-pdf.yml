@@ -45,6 +45,17 @@ testcases:
           - result.code ShouldEqual 0
           - result.systemout ShouldContainSubstring "Heading Level One"
 
+  - name: PDF takes its title from the --template
+    steps:
+      - type: exec
+        script: '{{.bin}} --template={{.fix}}/template/page.html {{.fix}}/simple/headings.md {{.out}}/template.pdf'
+        assertions:
+          - result.code ShouldEqual 0
+      - type: exec
+        script: 'grep -aE "/Title \(Heading Level One - Docs\)" {{.out}}/template.pdf | head -1'
+        assertions:
+          - result.systemout ShouldContainSubstring "Heading Level One - Docs"
+
   - name: page-break markdown produces a multi-page PDF
     steps:
       - type: exec
