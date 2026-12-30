@@ -16,27 +16,17 @@ import (
 	"github.com/sgaunet/mdtohtml/pkg/converter"
 )
 
-// pdfFontOverrideCSS rewrites the GitHub stylesheet's code-related rules to
-// values folio's HTML→PDF engine renders correctly:
-//
-//   - font-family: folio collapses a CSS font-family list to its FIRST entry
-//     and maps that single token to a standard PDF font; only "courier",
-//     "monospace", "mono", or substrings of "times"/"serif" resolve. The
-//     GitHub stylesheet lists "SFMono-Regular,Consolas,...,monospace" — the
-//     first token wins, so inline code falls back to Helvetica. Putting the
-//     generic "monospace" keyword first restores Courier in the PDF.
-//   - background-color: folio's parseColor discards the alpha channel, so the
-//     GitHub rule "background-color: rgba(27,31,35,.05)" on inline <code>
-//     paints a near-black block over the text instead of a faint shade. We
-//     replace it with the same opaque light gray used for fenced blocks so
-//     the inline code chip stays readable.
+// pdfFontOverrideCSS gives code a fixed-width font. folio only reads the first
+// font of a CSS font-family list, and replaces the fonts it does not know with
+// Helvetica: "SFMono-Regular,Consolas,...,monospace" in the GitHub stylesheet, or
+// "Menlo, monospace" in the CSS of a user, would not be fixed-width. With the
+// generic "monospace" alone, folio uses Courier.
 const pdfFontOverrideCSS = `
 body code,
 body kbd,
 body samp,
 body tt {
   font-family: monospace;
-  background-color: #f6f8fa;
 }
 body pre,
 body pre code,

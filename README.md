@@ -135,6 +135,9 @@ take precedence over these options. Sides without a margin in the CSS keep the v
 @page :right { @bottom-right { content: counter(page); } }
 ```
 
+Some CSS has no effect in a PDF. Code is always in Courier, unless your `font-family` is `!important`, and the
+background of code blocks is always light gray.
+
 ### Batch Command
 
 Convert multiple Markdown files at once:
